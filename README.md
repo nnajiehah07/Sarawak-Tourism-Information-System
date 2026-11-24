@@ -68,7 +68,7 @@ requirements.txt
 
 | Member | Owns |
 |---|---|
-| Nur Najiehah (tech lead) | Project skeleton, DataStore, gateways, SystemBootstrapper |
+| Nur Najiehah | Project skeleton, DataStore, gateways, SystemBootstrapper |
 | Nicholina Sheron | Listing classes, ListingCatalogue, search and compare |
 | Muzamil Khan Jakhro | Tourist, StaffMember, sign-in, reviews and moderation |
 | Ji Yan Lim | Booking, Payment, BookingManager, PaymentManager |
