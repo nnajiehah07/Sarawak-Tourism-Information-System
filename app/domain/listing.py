@@ -1,98 +1,205 @@
-"""Listing: abstract parent of every tourism listing (Figure 3.1 of the report)."""
+"""Listing classes (Nicholina). Follows PEP 8."""
 from abc import ABC
-from datetime import date
 from enum import Enum
-
-from app.domain.entity import Entity
-
-
-class ListingStatus(Enum):
-    """Published listings are visible; Archived ones are removed but kept (C4)."""
-    PUBLISHED = "Published"
-    ARCHIVED = "Archived"
+from math import radians, sin, cos, asin, sqrt
 
 
 class ListingCategory(Enum):
-    """Category of a listing, used for filtering (M1)."""
     ACCOMMODATION = "Accommodation"
     TRANSPORT = "Transport"
     DINING = "Dining"
     ATTRACTION = "Attraction"
-    OTHER = "Other"
+    GENERAL = "General"
 
 
-class Listing(Entity, ABC):
-    """Details shared by all categories: names, location, status and verification.
+class ListingStatus(Enum):
+    PENDING = "Pending"
+    PUBLISHED = "Published"
+    ARCHIVED = "Archived"
 
-    Owner of the subclasses (Accommodation, TransportService, DiningOutlet,
-    Attraction, GeneralListing) and of matches(), comparison_attributes() and
-    the rating methods: Nicholina. Subclasses must extend to_dict() and
-    from_dict() with their own fields.
-    """
 
-    def __init__(self, listing_id: str, names: dict, category: ListingCategory,
-                 latitude: float = 0.0, longitude: float = 0.0, provider_id: str = "",
-                 status: ListingStatus = ListingStatus.PUBLISHED,
-                 verified_by: str = "", last_verified: str = ""):
-        self._listing_id = listing_id
-        self._names = dict(names)              # {"en": ..., "ms": ..., "zh": ...}
-        self._category = category
-        self._latitude = latitude
-        self._longitude = longitude
-        self._provider_id = provider_id
-        self._status = status
-        self._verified_by = verified_by
-        self._last_verified = last_verified    # ISO date string
+def distance_km(a, b):
+    """Distance between two (lat, lng) points in km."""
+    lat1, lng1, lat2, lng2 = map(radians, (*a, *b))
+    h = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin((lng2 - lng1) / 2) ** 2
+    return 6371 * 2 * asin(sqrt(h))
 
-    @property
-    def entity_id(self) -> str:
-        return self._listing_id
 
-    @property
-    def category(self) -> ListingCategory:
-        return self._category
+class Permit:
+    """Official permit needed to enter an attraction."""
 
-    @property
-    def status(self) -> ListingStatus:
-        return self._status
+    def __init__(self, authority, fee, processing_time, steps,
+                 application_link, arranged_by_provider=False):
+        self.authority = authority
+        self.fee = fee
+        self.processing_time = processing_time
+        self.steps = steps
+        self.application_link = application_link
+        self.arranged_by_provider = arranged_by_provider
 
-    def name_in(self, language: str) -> str:
-        """Name in the requested language, falling back to English."""
-        return self._names.get(language) or self._names.get("en", "")
+    def is_included_by_provider(self):
+        return self.arranged_by_provider
 
-    def is_visible(self) -> bool:
-        """Only published listings may be shown to tourists."""
-        return self._status is ListingStatus.PUBLISHED
 
-    def archive(self) -> None:
-        """Remove the listing from view but keep its record (Task 6.2.1 variant 1b)."""
-        self._status = ListingStatus.ARCHIVED
+class Listing(ABC):
+    """Parent of every listing."""
 
-    def apply_changes(self, changed_fields: dict, staff_id: str, verified_on: date) -> None:
-        """Apply only the approved fields and record who verified them and when (DL3)."""
-        for field, value in changed_fields.items():
-            setattr(self, "_" + field, value)
-        self._verified_by = staff_id
-        self._last_verified = verified_on.isoformat()
+    def __init__(self, listing_id, names, category, location,
+                 status=ListingStatus.PUBLISHED):
+        self.listing_id = listing_id
+        self.names = names              # {"en": ..., "ms": ..., "zh": ...}
+        self.category = category        # ListingCategory
+        self.status = status            # ListingStatus
+        self.location = location        # (lat, lng)
+        self.verified_by = None
+        self.last_verified = None
+        self._reviews = []
+        self._average = 0.0
+        self._count = 0
 
-    # ---- to be completed by the listing owner (Nicholina) ----
-    def matches(self, criteria) -> bool:
-        """Return True if this listing satisfies the SearchCriteria."""
-        raise NotImplementedError("Nicholina: implement matches(criteria)")
+    def is_visible(self):
+        return self.status == ListingStatus.PUBLISHED
 
-    def comparison_attributes(self) -> dict:
-        """Attributes that can be shown side by side in a comparison (DA13)."""
-        raise NotImplementedError("Nicholina: implement comparison_attributes()")
+    def _price(self):
+        """Price used for price filtering. Subclasses override."""
+        return None
 
-    def to_dict(self) -> dict:
-        return {
-            "listing_id": self._listing_id,
-            "names": self._names,
-            "category": self._category.value,
-            "latitude": self._latitude,
-            "longitude": self._longitude,
-            "provider_id": self._provider_id,
-            "status": self._status.value,
-            "verified_by": self._verified_by,
-            "last_verified": self._last_verified,
-        }
+    def matches(self, criteria):
+        """Does this listing fit the search?"""
+        if not self.is_visible():
+            return False
+        if criteria.category and criteria.category != self.category:
+            return False
+        if criteria.keywords:
+            text = " ".join(self.names.values()).lower()
+            if not all(k.lower() in text for k in criteria.keywords):
+                return False
+        if criteria.near and distance_km(self.location, criteria.near) > criteria.radius_km:
+            return False
+        price = self._price()
+        if criteria.max_price is not None and price is not None \
+                and price > criteria.max_price:
+            return False
+        have = getattr(self, "accessibility_features", [])
+        return all(a in have for a in criteria.accessibility)
+
+    def comparison_attributes(self):
+        """Attributes shown in a side-by-side comparison."""
+        return {"name": self.names.get("en", ""),
+                "category": self.category.value,
+                "rating": self.rating_summary()["label"]}
+
+    def apply_changes(self, fields, staff, date):
+        """Update only the changed fields, record who verified."""
+        for key, value in fields.items():
+            if not hasattr(self, key):
+                raise ValueError(f"Unknown field: {key}")
+            setattr(self, key, value)
+        self.verified_by = staff
+        self.last_verified = date
+
+    def recalculate_rating(self, reviews=None):
+        """Recalculate from published reviews."""
+        if reviews is not None:
+            self._reviews = list(reviews)
+        published = [r for r in self._reviews
+                     if str(getattr(r.status, "name", r.status)).upper() == "PUBLISHED"]
+        self._count = len(published)
+        self._average = (sum(r.stars for r in published) / self._count
+                         if self._count else 0.0)
+
+    def rating_summary(self):
+        if self._count == 0:
+            return {"label": "New member", "average": None, "count": 0}
+        return {"label": f"{self._average:.1f}/5",
+                "average": round(self._average, 1), "count": self._count}
+
+
+class Accommodation(Listing):
+    def __init__(self, listing_id, names, location, type="Homestay", units=1,
+                 accessibility_features=None, reservation_ref=None, **kw):
+        super().__init__(listing_id, names, ListingCategory.ACCOMMODATION,
+                         location, **kw)
+        self.type = type
+        self.units = units
+        self.accessibility_features = accessibility_features or []
+        self.reservation_ref = reservation_ref
+
+    def is_bookable(self):
+        return self.reservation_ref is not None
+
+    def comparison_attributes(self):
+        data = super().comparison_attributes()
+        data.update({"type": self.type, "units": self.units})
+        return data
+
+
+class TransportService(Listing):
+    def __init__(self, listing_id, names, location, mode="Bus", routes=None,
+                 fare=0.0, reservation_ref=None, **kw):
+        super().__init__(listing_id, names, ListingCategory.TRANSPORT,
+                         location, **kw)
+        self.mode = mode
+        self.routes = routes or []
+        self.fare = fare
+        self.reservation_ref = reservation_ref
+
+    def _price(self):
+        return self.fare
+
+    def is_bookable(self):
+        return self.reservation_ref is not None
+
+    def comparison_attributes(self):
+        data = super().comparison_attributes()
+        data.update({"mode": self.mode, "fare": self.fare})
+        return data
+
+
+class DiningOutlet(Listing):
+    def __init__(self, listing_id, names, location, cuisine="",
+                 dietary_info=None, price_range=(0, 0), hours="", **kw):
+        super().__init__(listing_id, names, ListingCategory.DINING,
+                         location, **kw)
+        self.cuisine = cuisine
+        self.dietary_info = dietary_info or []     # e.g. ["halal"]
+        self.price_range = price_range             # (min, max)
+        self.hours = hours
+
+    def _price(self):
+        return self.price_range[0]
+
+    def comparison_attributes(self):
+        data = super().comparison_attributes()
+        data.update({"cuisine": self.cuisine, "price_range": self.price_range})
+        return data
+
+
+class Attraction(Listing):
+    def __init__(self, listing_id, names, location, opening_hours="",
+                 advisories="", **kw):
+        super().__init__(listing_id, names, ListingCategory.ATTRACTION,
+                         location, **kw)
+        self.opening_hours = opening_hours
+        self.advisories = advisories
+        self.permits = []
+
+    def add_permit(self, permit):
+        self.permits.append(permit)
+
+    def permit_status(self):
+        """'required', 'not_needed' or 'included'."""
+        if not self.permits:
+            return "not_needed"
+        if any(p.is_included_by_provider() for p in self.permits):
+            return "included"
+        return "required"
+
+
+class GeneralListing(Listing):
+    """Any new category with no special behaviour (e.g. Events)."""
+
+    def __init__(self, listing_id, names, location, attributes=None, **kw):
+        super().__init__(listing_id, names, ListingCategory.GENERAL,
+                         location, **kw)
+        self.attributes = attributes or {}
