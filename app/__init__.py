@@ -20,4 +20,7 @@ def create_app() -> Flask:
     # TODO (owners): register your routes or blueprints here, for example
     #   from app.web.search_routes import search_bp; app.register_blueprint(search_bp)
 
+    from app.web.search_routes import search_bp
+    app.register_blueprint(search_bp)
+    
     return app

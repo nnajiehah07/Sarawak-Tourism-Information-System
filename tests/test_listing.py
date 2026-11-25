@@ -22,8 +22,9 @@ def test_new_member_label():
 
 def test_nearest_match_when_none_exact():
     cat = ListingCatalogue(FakeStore([home(1)]), FakeLog())
-    res, exact = cat.find_listings(SearchCriteria(accessibility=["ramp"]))
-    assert res == [] or not exact
+    res, exact = cat.find_listings(
+        SearchCriteria(near=(3.1, 101.6), radius_km=5))  # far away (KL)
+    assert exact is False and len(res) == 1
 
 
 def test_compare_limit():

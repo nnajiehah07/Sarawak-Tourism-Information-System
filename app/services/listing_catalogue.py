@@ -67,3 +67,9 @@ class ListingCatalogue:
         rows = [l.comparison_attributes() for l in listings]
         shared = set(rows[0]).intersection(*rows[1:])
         return [{k: r[k] for k in shared} for r in rows]
+    
+    def get_listing(self, listing_id):
+        for listing in self._store.load_listings():
+            if listing.listing_id == listing_id and listing.is_visible():
+                return listing
+        return None

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Listing - Sarawak Tourism{% endblock %}
+{% block content %}
+{% include "_styles.html" %}
+{% set icons = {'Accommodation': '🏨', 'Transport': '🚌', 'Dining': '🍜', 'Attraction': '🌴', 'General': '📍'} %}
+{% if not listing %}
+  <div class="alert alert-warning">Listing not found.</div>
+{% else %}
+  {% set r = listing.rating_summary() %}
+  <nav aria-label="breadcrumb"><ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="/">Home</a></li>
+    <li class="breadcrumb-item"><a href="/search">Search</a></li>
+    <li class="breadcrumb-item active">{{ listing.names['en'] }}</li>
+  </ol></nav>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card shadow-sm"><div class="card-body">
+        <div class="cat-icon">{{ icons[listing.category.value] }}</div>
+        <h2>{{ listing.names['en'] }}</h2>
+        <p class="text-muted mb-2">{{ listing.names.get('ms', '') }} &nbsp;·&nbsp; {{ listing.names.get('zh', '') }}</p>
+        <span class="badge bg-secondary">{{ listing.category.value }}</span>
+        {% if listing.is_bookable is defined and listing.is_bookable() %}<span class="badge bg-primary">Bookable</span>{% endif %}
+        {% if listing.is_verified is defined or listing.verified_by %}
+          <span class="badge bg-success">✔ Verified</span>
+        {% else %}<span class="badge bg-warning text-dark">Not yet verified</span>{% endif %}
+        <div class="my-3">
+          {% if r.count == 0 %}<span class="badge bg-success">🆕 New member</span>
+          {% else %}<span class="stars fs-5">{{ '★' * (r.average|round|int) }}{{ '☆' * (5 - (r.average|round|int)) }}</span>
+            {{ r.label }} <small class="text-muted">({{ r.count }} reviews)</small>{% endif %}
+        </div>
+        <table class="table table-sm">
+          {% for k, v in listing.comparison_attributes().items() if k not in ('name', 'rating') %}
+          <tr><th class="fact-label" style="width:35%">{{ k|replace('_',' ') }}</th><td>{{ v }}</td></tr>
+          {% endfor %}
+          {% if listing.opening_hours is defined %}<tr><th class="fact-label">Opening hours</th><td>{{ listing.opening_hours }}</td></tr>{% endif %}
+          {% if listing.hours is defined %}<tr><th class="fact-label">Opening hours</th><td>{{ listing.hours }}</td></tr>{% endif %}
+          {% if listing.advisories is defined %}<tr><th class="fact-label">Advisory</th><td>{{ listing.advisories or 'None' }}</td></tr>{% endif %}
+          {% if listing.dietary_info is defined %}<tr><th class="fact-label">Dietary</th><td>{{ listing.dietary_info|join(', ') or '-' }}</td></tr>{% endif %}
+          {% if listing.accessibility_features is defined %}<tr><th class="fact-label">Accessibility</th><td>{{ listing.accessibility_features|join(', ') or 'None listed' }}</td></tr>{% endif %}
+        </table>
+        <a class="btn btn-outline-primary btn-sm" target="_blank"
+           href="https://www.google.com/maps?q={{ listing.location[0] }},{{ listing.location[1] }}">📍 View on map</a>
+      </div></div>
+    </div>
+
+    <div class="col-lg-4">
+      {% if listing.category.value == 'Attraction' %}
+      <div class="card shadow-sm"><div class="card-body">
+        <h5>🎫 Permit</h5>
+        {% if listing.permit_status() == 'not_needed' %}
+          <div class="alert alert-success mb-0">No permit needed.</div>
+        {% elif listing.permit_status() == 'included' %}
+          <div class="alert alert-success mb-0">Permit included by the provider.</div>
+        {% else %}
+          <div class="alert alert-warning">Permit required</div>
+          {% for p in permits %}
+          <ul class="list-unstyled small">
+            <li><b>Issued by:</b> {{ p.authority }}</li>
+            <li><b>Fee:</b> RM{{ '%.2f'|format(p.fee) }}</li>
+            <li><b>Processing:</b> {{ p.processing_time }}</li>
+            <li><b>Steps:</b> {{ p.steps }}</li>
+          </ul>
+          <a class="btn btn-warning btn-sm" href="{{ p.application_link }}">Apply for permit</a>
+          {% endfor %}
+        {% endif %}
+      </div></div>
+      {% endif %}
+    </div>
+  </div>
+{% endif %}
+<a class="btn btn-outline-secondary mt-3" href="javascript:history.back()">← Back</a>
+{% endblock %}

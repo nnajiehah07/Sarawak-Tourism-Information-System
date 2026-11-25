@@ -152,7 +152,7 @@ class TransportService(Listing):
 
     def comparison_attributes(self):
         data = super().comparison_attributes()
-        data.update({"mode": self.mode, "fare": self.fare})
+        data.update({"mode": self.mode, "fare": f"RM{self.fare:.2f}"})
         return data
 
 
@@ -171,7 +171,8 @@ class DiningOutlet(Listing):
 
     def comparison_attributes(self):
         data = super().comparison_attributes()
-        data.update({"cuisine": self.cuisine, "price_range": self.price_range})
+        data.update({"cuisine": self.cuisine,
+            "price_range": f"RM{self.price_range[0]}-{self.price_range[1]}"})
         return data
 
 
