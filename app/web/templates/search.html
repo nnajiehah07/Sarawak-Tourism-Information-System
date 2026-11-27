@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Search - Sarawak Tourism{% endblock %}
+{% block content %}
+{% include "_styles.html" %}
+{% set icons = {'Accommodation': '', 'Transport': '', 'Dining': '', 'Attraction': '', 'General': ''} %}
+
+<div class="hero">
+  <h1>Find your Sarawak trip</h1>
+  <p class="lead mb-3">Search stays, transport, food and attractions in one place.</p>
+  <div class="d-flex flex-wrap gap-2">
+    {% for c in categories %}
+    <a class="btn btn-light btn-sm cat-chip" href="/search?category={{ c.value }}">{{ icons[c.value] }} {{ c.value }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<form method="get" action="/search" class="card card-body shadow-sm mb-4">
+  <div class="row g-3">
+    <div class="col-md-4"><label class="form-label">Keywords</label>
+      <input class="form-control" name="keywords" placeholder="e.g. homestay, laksa" value="{{ f.get('keywords','') }}"></div>
+    <div class="col-md-4"><label class="form-label">Category</label>
+      <select class="form-select" name="category">
+        <option value="">Any</option>
+        {% for c in categories %}
+        <option value="{{ c.value }}" {{ 'selected' if f.get('category') == c.value }}>{{ c.value }}</option>
+        {% endfor %}
+      </select></div>
+    <div class="col-md-4"><label class="form-label">Near</label>
+      <select class="form-select" name="near">
+        <option value="">Anywhere</option>
+        {% for p in places %}<option {{ 'selected' if f.get('near') == p }}>{{ p }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-3"><label class="form-label">Max price (RM)</label>
+      <input class="form-control" name="max_price" placeholder="e.g. 100" value="{{ f.get('max_price','') }}"></div>
+    <div class="col-md-3"><label class="form-label">Check-in</label>
+      <input type="date" class="form-control" name="check_in" value="{{ f.get('check_in','') }}"></div>
+    <div class="col-md-3"><label class="form-label">Check-out</label>
+      <input type="date" class="form-control" name="check_out" value="{{ f.get('check_out','') }}"></div>
+    <div class="col-md-3"><label class="form-label">Language</label>
+      <select class="form-select" name="language">
+        <option value="en" {{ 'selected' if lang == 'en' }}>English</option>
+        <option value="ms" {{ 'selected' if lang == 'ms' }}>Bahasa Melayu</option>
+        <option value="zh" {{ 'selected' if lang == 'zh' }}>中文</option>
+      </select></div>
+    <div class="col-12">
+      <span class="me-3 fw-semibold">Accessibility:</span>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="checkbox" id="ramp" name="accessibility" value="ramp" {{ 'checked' if 'ramp' in f.getlist('accessibility') }}>
+        <label class="form-check-label" for="ramp">♿ Ramp</label></div>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="checkbox" id="lift" name="accessibility" value="lift" {{ 'checked' if 'lift' in f.getlist('accessibility') }}>
+        <label class="form-check-label" for="lift">🛗 Lift</label></div>
+    </div>
+    <div class="col-12 d-flex gap-2">
+      <button class="btn btn-primary px-4">Search</button>
+      <a class="btn btn-outline-secondary" href="/search">Clear</a>
+    </div>
+  </div>
+</form>
+
+{% for e in errors %}<div class="alert alert-danger">⚠️ {{ e }}</div>{% endfor %}
+
+{% if searched and not errors %}
+  {% if not results %}
+    <div class="alert alert-warning">😕 No listings found. Try removing some filters.</div>
+  {% else %}
+    <h4 class="mb-3">{{ results|length }} result{{ '' if results|length == 1 else 's' }}</h4>
+    {% if not exact %}
+    <div class="alert alert-info">No exact match, so these are the <b>nearest matches</b> (some filters were relaxed).</div>
+    {% endif %}
+    <form method="get" action="/compare" id="compareForm">
+      <div class="row g-3">
+        {% for l in results %}
+        {% set r = l.rating_summary() %}
+        {% set facts = l.comparison_attributes() %}
+        <div class="col-md-6 col-lg-4">
+          <div class="card h-100 listing-card">
+            <div class="card-body">
+              <div class="d-flex justify-content-between">
+                <span class="cat-icon">{{ icons[l.category.value] }}</span>
+                <div class="form-check">
+                  <input class="form-check-input compare-box" type="checkbox" name="ids" value="{{ l.listing_id }}" id="c{{ l.listing_id }}">
+                  <label class="form-check-label small" for="c{{ l.listing_id }}">Compare</label>
+                </div>
+              </div>
+              <h5 class="card-title mt-2">{{ l.names.get(lang) or l.names['en'] }}</h5>
+              <span class="badge bg-secondary">{{ l.category.value }}</span>
+              {% if l.is_bookable is defined and l.is_bookable() %}<span class="badge bg-primary">Bookable</span>{% endif %}
+              <div class="my-2">
+                {% if r.count == 0 %}<span class="badge bg-success">🆕 New member</span>
+                {% else %}<span class="stars">{{ '★' * (r.average|round|int) }}{{ '☆' * (5 - (r.average|round|int)) }}</span>
+                  <small class="text-muted">{{ r.label }} ({{ r.count }})</small>{% endif %}
+              </div>
+              <ul class="list-unstyled small mb-0">
+                {% for k, v in facts.items() if k not in ('name', 'category', 'rating') %}
+                <li><span class="fact-label">{{ k|replace('_',' ') }}:</span> {{ v }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+            <div class="card-footer bg-white border-0">
+              <a class="btn btn-outline-primary btn-sm" href="/listing/{{ l.listing_id }}">View details</a>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="compare-bar d-flex justify-content-between align-items-center">
+        <span><b id="count">0</b> selected (choose 2 to 4)</span>
+        <button class="btn btn-success" id="compareBtn" disabled>Compare selected</button>
+      </div>
+    </form>
+    <script>
+      const boxes = document.querySelectorAll('.compare-box');
+      const btn = document.getElementById('compareBtn');
+      function update() {
+        const n = [...boxes].filter(b => b.checked).length;
+        document.getElementById('count').textContent = n;
+        btn.disabled = n < 2;
+        boxes.forEach(b => { if (!b.checked) b.disabled = n >= 4; });
+      }
+      boxes.forEach(b => b.addEventListener('change', update));
+    </script>
+  {% endif %}
+{% endif %}
+{% endblock %}

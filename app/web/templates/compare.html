@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Compare - Sarawak Tourism{% endblock %}
+{% block content %}
+{% include "_styles.html" %}
+<h2 class="mb-3">⚖️ Compare listings</h2>
+{% if error %}
+  <div class="alert alert-danger">⚠️ {{ error }}</div>
+{% else %}
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle bg-white shadow-sm">
+      <thead class="table-primary">
+        <tr><th></th>{% for r in rows %}<th>{{ r['name'] }}</th>{% endfor %}</tr>
+      </thead>
+      <tbody>
+        {% for k in keys if k != 'name' %}
+        <tr><th class="fact-label">{{ k|replace('_',' ') }}</th>
+          {% for r in rows %}<td>{{ r[k] }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="text-muted small">Only attributes shared by all selected listings are shown.</p>
+{% endif %}
+<a class="btn btn-outline-secondary" href="javascript:history.back()">← Back to results</a>
+{% endblock %}
