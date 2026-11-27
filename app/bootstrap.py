@@ -8,6 +8,9 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from app.config import AppConfig, load_config
+from app.domain.staff_member import StaffMember, StaffRole
+from app.infrastructure.activity_log import ActivityLog
+from app.infrastructure.audit_log import AuditLog
 from app.infrastructure.data_store import DataStore
 from app.infrastructure.gateways import (
     EmailGateway, IdentityGateway, PaymentGateway, ReservationGateway,
@@ -65,13 +68,26 @@ class SystemBootstrapper:
         )
 
     def build_logging(self, ctx: AppContext) -> None:
-        """Stage 3. TODO (Chang Yee): ctx.audit_log = AuditLog(ctx.data_store); ctx.activity_log = ActivityLog(ctx.data_store)"""
+        """Stage 3 (Chang Yee): audit and activity logs on the shared DataStore."""
+        ctx.audit_log = AuditLog(ctx.data_store)
+        ctx.activity_log = ActivityLog(ctx.data_store)
 
     def build_catalogue(self, ctx: AppContext) -> None:
-        """Stage 4. TODO (Nicholina): ctx.catalogue = ListingCatalogue(ctx.data_store, ctx.activity_log)"""
+        """Stage 4: one shared listing store, read by the catalogue and changed
+        by ListingManager. Listings are sample data held in memory until
+        Listing can be saved through DataStore.
+        """
+        from app.services.listing_catalogue import ListingCatalogue
+        from app.services.sample_listings import SampleStore
+
+        ctx.extras["listing_store"] = SampleStore()
+        ctx.catalogue = ListingCatalogue(ctx.extras["listing_store"], ctx.activity_log)
 
     def build_services(self, ctx: AppContext) -> None:
         """Stage 5, in this order.
+
+        Done (Chang Yee): ctx.listing_manager = ListingManager(ctx.data_store, ctx.audit_log,
+                                                               ctx.email_gateway, listing_store)
 
         TODO (Chang Yee): ctx.listing_manager = ListingManager(ctx.data_store, ctx.audit_log, ctx.email_gateway)
         TODO (Muzamil):   ctx.review_manager = ReviewManager(ctx.data_store, ctx.audit_log, ctx.email_gateway)
@@ -81,6 +97,11 @@ class SystemBootstrapper:
                                                                ctx.data_store, ctx.email_gateway)
         TODO (Chang Yee): ctx.report_generator = ReportGenerator(ctx.activity_log, ctx.data_store, ctx.email_gateway)
         """
+        from app.services.listing_manager import ListingManager
+
+        ctx.listing_manager = ListingManager(
+            ctx.data_store, ctx.audit_log, ctx.email_gateway, ctx.extras["listing_store"]
+        )
 
     def register_timers(self, ctx: AppContext) -> None:
         """Stage 6 (C8). TODO (Ji Yan, Chang Yee): run booking_manager.release_expired_holds every minute
@@ -88,3 +109,19 @@ class SystemBootstrapper:
 
     def seed_demo_data(self, ctx: AppContext) -> None:
         """Stage 7 (prototype only). TODO (all): add your sample listings, provider, tourist and staff here."""
+        self._seed_staff(ctx)
+
+    @staticmethod
+    def _seed_staff(ctx: AppContext) -> None:
+        """Demo staff accounts (Chang Yee). Created once; passwords are stored hashed."""
+        demo = [
+            ("S1", "Aisyah Rahman", "aisyah@stb.my", StaffRole.MANAGEMENT_TEAM,
+             "Kuching2026", "123456"),
+            ("S2", "Daniel Tan", "daniel@stb.my", StaffRole.SYSTEM_ADMINISTRATOR,
+             "Admin2026!", "654321"),
+        ]
+        for user_id, name, email, role, password, code in demo:
+            if ctx.data_store.load(StaffMember, user_id) is None:
+                ctx.data_store.save(
+                    StaffMember.create(user_id, name, email, role, password, code)
+                )

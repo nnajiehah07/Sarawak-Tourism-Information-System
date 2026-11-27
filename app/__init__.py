@@ -27,4 +27,12 @@ def create_app() -> Flask:
 
     app.register_blueprint(search_bp)
 
+    # Search pages and ListingManager share the bootstrapped catalogue, so an
+    # approved listing update is shown on the next search (Scenario 4).
+    app.config["catalogue"] = context.catalogue
+
+    from app.web.listing_admin_routes import listing_admin_bp
+
+    app.register_blueprint(listing_admin_bp)
+
     return app

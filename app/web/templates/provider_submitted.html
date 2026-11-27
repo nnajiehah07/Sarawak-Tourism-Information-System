@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Submission received - Sarawak Tourism{% endblock %}
+{% block content %}
+{% include "_styles.html" %}
+{% if not submission %}
+  <div class="alert alert-warning">Submission not found.</div>
+{% else %}
+<div class="hero">
+  <h1>{% if submission.status.value == 'Pending' %}Thank you – your update was received{% else %}Submission {{ submission.status.value|lower }}{% endif %}</h1>
+  <p class="mb-0">Reference <b>{{ submission.entity_id }}</b> for <b>{{ listing_name }}</b>.
+    {% if submission.status.value == 'Pending' %}It is waiting for staff approval and is not yet shown to tourists.
+    We will email <b>{{ submission.provider_email }}</b> once it has been checked.{% endif %}</p>
+</div>
+<div class="card shadow-sm"><div class="card-body">
+  <p>Status:
+    <span class="badge {{ {'Pending': 'bg-warning text-dark', 'Approved': 'bg-success', 'Rejected': 'bg-danger'}[submission.status.value] }}">
+      {{ submission.status.value }}</span></p>
+  {% if submission.rejection_reason %}<p><b>Reason:</b> {{ submission.rejection_reason }}</p>{% endif %}
+  <table class="table table-sm mb-0">
+    <thead><tr><th>Detail</th><th>Current</th><th>Requested</th></tr></thead>
+    <tbody>
+    {% for field, value in submission.changed_fields.items() %}
+      <tr><td class="fact-label">{{ field|replace('_', ' ') }}</td><td>{{ current[field] }}</td><td><b>{{ value }}</b></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+<a class="btn btn-outline-secondary mt-3" href="{{ url_for('listing_admin.provider_submit') }}">Submit another update</a>
+{% endif %}
+{% endblock %}

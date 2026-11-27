@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Update your listing - Sarawak Tourism{% endblock %}
+{% block content %}
+{% include "_styles.html" %}
+{% macro field_error(name) %}{% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}{% endmacro %}
+<div class="hero">
+  <h1>Update your business listing</h1>
+  <p class="mb-0">No account is needed. Your changes are checked by the Sarawak Tourism team and are
+    <b>not shown to tourists until they are approved</b>.</p>
+</div>
+
+{% if errors %}
+<div class="alert alert-danger" role="alert">
+  <b>Please fix {{ errors|length }} problem{{ 's' if errors|length > 1 }} below.</b>
+  {% if errors.get('changes') %}<div>{{ errors['changes'] }}</div>{% endif %}
+</div>
+{% endif %}
+
+<form method="post" novalidate class="card shadow-sm"><div class="card-body">
+  <h5 class="mb-3">1. Your business</h5>
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <label class="form-label" for="registration_no">Business registration number <span class="text-danger">*</span></label>
+      <input class="form-control {{ 'is-invalid' if errors.get('registration_no') }}" id="registration_no" name="registration_no"
+             value="{{ values.get('registration_no', '') }}" placeholder="e.g. SSM-202401">
+      <div class="form-text">6 to 20 letters, digits or hyphens.</div>
+      {{ field_error('registration_no') }}
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="provider_email">Contact email <span class="text-danger">*</span></label>
+      <input class="form-control {{ 'is-invalid' if errors.get('provider_email') }}" id="provider_email" name="provider_email" type="email"
+             value="{{ values.get('provider_email', '') }}" placeholder="name@example.com">
+      <div class="form-text">We email you the decision.</div>
+      {{ field_error('provider_email') }}
+    </div>
+  </div>
+
+  <h5 class="mb-3">2. Listing to update</h5>
+  <div class="mb-4">
+    <label class="form-label" for="listing_id">Listing <span class="text-danger">*</span></label>
+    <select class="form-select {{ 'is-invalid' if errors.get('listing_id') }}" id="listing_id" name="listing_id">
+      <option value="">Choose a listing…</option>
+      {% for l in listings %}
+      <option value="{{ l.listing_id }}" {{ 'selected' if values.get('listing_id') == l.listing_id|string }}>
+        {{ l.names['en'] }} ({{ l.category.value }})</option>
+      {% endfor %}
+    </select>
+    {{ field_error('listing_id') }}
+  </div>
+
+  <h5 class="mb-1">3. New details</h5>
+  <p class="text-muted small">Fill in only what has changed. Leave a box empty to keep the current value.</p>
+  <div class="row g-3">
+    {% for name in form_fields %}
+    <div class="col-md-6">
+      <label class="form-label" for="{{ name }}">{{ labels[name] }}</label>
+      <input class="form-control {{ 'is-invalid' if errors.get(name) }}" id="{{ name }}" name="{{ name }}"
+             value="{{ values.get(name, '') }}"
+             {% if name == 'opening_hours' %}placeholder="e.g. 7am-3pm"{% elif name == 'fare' %}placeholder="e.g. 25.00"{% elif name == 'units' %}placeholder="e.g. 12"{% endif %}>
+      {{ field_error(name) }}
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="alert alert-light border small mt-4 mb-3">
+    <b>What you can change:</b>
+    {% for category, fields in editable.items() %}
+      <span class="me-3">{{ category.value }}: {% for f in fields %}{{ labels[f] }}{{ ', ' if not loop.last }}{% endfor %}</span>
+    {% endfor %}
+  </div>
+
+  <button class="btn btn-primary" type="submit">Submit for approval</button>
+  <a class="btn btn-outline-secondary" href="{{ url_for('listing_admin.provider_submit') }}">Clear form</a>
+</div></form>
+{% endblock %}

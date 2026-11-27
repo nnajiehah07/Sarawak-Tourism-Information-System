@@ -23,6 +23,8 @@
     <div class="navbar-nav ms-auto">
       <a class="nav-link {{ 'active' if request.path == '/' }}" href="/">Home</a>
       <a class="nav-link {{ 'active' if request.path.startswith('/search') }}" href="/search">Search</a>
+      <a class="nav-link {{ 'active' if request.path.startswith('/provider') }}" href="/provider/submit">For businesses</a>
+      <a class="nav-link {{ 'active' if request.path.startswith('/staff') }}" href="/staff/submissions">Staff</a>
       {% block nav %}{% endblock %}
     </div>
   </div>

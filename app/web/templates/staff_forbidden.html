@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not allowed - Sarawak Tourism{% endblock %}
+{% block content %}
+<div class="alert alert-danger" role="alert">
+  <h1 class="h5">You don't have permission to approve submissions</h1>
+  <p class="mb-0">You are signed in as <b>{{ staff.display_name() }}</b> with the
+    <b>{{ staff.role.value }}</b> role. Only the Management Team can approve or reject listing submissions.</p>
+</div>
+<a class="btn btn-outline-secondary" href="{{ url_for('listing_admin.staff_sign_out') }}">Sign out</a>
+{% endblock %}

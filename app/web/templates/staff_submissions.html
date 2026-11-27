@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Listing submissions - Sarawak Tourism{% endblock %}
+{% block content %}
+{% include "_styles.html" %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Listing submissions</h1>
+  <div class="small">Signed in as <b>{{ staff.display_name() }}</b> ({{ staff.role.value }})
+    · <a href="{{ url_for('listing_admin.staff_sign_out') }}">Sign out</a></div>
+</div>
+
+<h2 class="h5">Waiting for a decision ({{ rows|length }})</h2>
+{% if not rows %}
+  <div class="alert alert-light border">No submissions are waiting.</div>
+{% endif %}
+{% for submission, listing_name, changes in rows %}
+<div class="card shadow-sm mb-3 listing-card"><div class="card-body">
+  <div class="d-flex justify-content-between">
+    <div><b>{{ listing_name }}</b> <span class="badge bg-warning text-dark">Pending</span></div>
+    <div class="small text-muted">{{ submission.entity_id }} · submitted {{ submission.submitted_on }}</div>
+  </div>
+  <div class="small text-muted mb-2">From {{ submission.registration_no }} · {{ submission.provider_email }}</div>
+  <table class="table table-sm">
+    <thead><tr><th>Detail</th><th>Current</th><th>Requested</th></tr></thead>
+    <tbody>
+    {% for label, old, new in changes %}
+      <tr><td>{{ label }}</td><td>{{ old }}</td><td><b>{{ new }}</b></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <div class="d-flex flex-wrap gap-2 align-items-start">
+    <form method="post" action="{{ url_for('listing_admin.approve_submission', submission_id=submission.entity_id) }}">
+      <button class="btn btn-success" type="submit">Approve</button>
+    </form>
+    <form method="post" class="d-flex gap-2 flex-grow-1"
+          action="{{ url_for('listing_admin.reject_submission', submission_id=submission.entity_id) }}">
+      <input class="form-control" name="reason" placeholder="Reason for rejecting (required)">
+      <button class="btn btn-outline-danger" type="submit">Reject</button>
+    </form>
+  </div>
+</div></div>
+{% endfor %}
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-6">
+    <h2 class="h5">Recently decided</h2>
+    <table class="table table-sm bg-white">
+      <thead><tr><th>Submission</th><th>Listing</th><th>Decision</th><th>By</th></tr></thead>
+      <tbody>
+      {% for s, name in decided %}
+        <tr><td>{{ s.entity_id }}</td><td>{{ name }}</td>
+          <td><span class="badge {{ 'bg-success' if s.status.value == 'Approved' else 'bg-danger' }}">{{ s.status.value }}</span>
+            {% if s.rejection_reason %}<div class="small text-muted">{{ s.rejection_reason }}</div>{% endif %}</td>
+          <td>{{ s.decided_by }} · {{ s.decided_on }}</td></tr>
+      {% else %}<tr><td colspan="4" class="text-muted">None yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <h2 class="h5 mt-4">Audit log (S5)</h2>
+    <table class="table table-sm bg-white">
+      <thead><tr><th>When</th><th>Staff</th><th>Action</th><th>Before → after</th></tr></thead>
+      <tbody>
+      {% for e in audit %}
+        <tr><td class="small">{{ e.recorded_at.strftime('%d %b %H:%M') }}</td><td>{{ e.staff_id }}</td>
+          <td>{{ e.action }}<div class="small text-muted">{{ e.target }}</div></td>
+          <td class="small">{% for k, v in e.after.items() %}{{ k }}: {{ e.before.get(k, '') }} → <b>{{ v }}</b><br>{% endfor %}</td></tr>
+      {% else %}<tr><td colspan="4" class="text-muted">No entries yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="col-lg-6">
+    <h2 class="h5">Emails sent (simulated)</h2>
+    {% for m in outbox %}
+      <div class="card mb-2"><div class="card-body py-2 small">
+        <div><b>To:</b> {{ m.to }} · <b>{{ m.subject }}</b></div>
+        <div class="text-muted">{{ m.body }}</div>
+      </div></div>
+    {% else %}<div class="text-muted small">No emails sent yet.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}
