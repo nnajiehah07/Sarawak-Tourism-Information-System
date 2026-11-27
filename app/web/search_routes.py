@@ -1,14 +1,24 @@
 """Search, compare and detail pages for Scenario 1 (Nicholina)."""
+
 from datetime import date
+from math import isfinite
+
 from flask import Blueprint, current_app, render_template, request
+
 from app.domain.listing import ListingCategory
 from app.services.listing_catalogue import ListingCatalogue, SearchCriteria
-from app.services.sample_listings import SampleStore, NoLog
+from app.services.sample_listings import NoLog, SampleStore
+from app.services.search_options import CATEGORIES, LANGUAGE_OPTIONS, sanitize_keywords
 
 search_bp = Blueprint("search", __name__)
 
-PLACES = {"Kuching": (1.5535, 110.3593), "Bako": (1.7167, 110.4500),
-          "Miri": (4.3995, 113.9914), "Sibu": (2.2870, 111.8300)}
+PLACES = {
+    "Kuching": (1.5535, 110.3593),
+    "Bako": (1.7167, 110.4500),
+    "Miri": (4.3995, 113.9914),
+    "Sibu": (2.2870, 111.8300),
+}
+PLACE_NAMES = tuple(PLACES)
 _default = ListingCatalogue(SampleStore(), NoLog())
 
 
@@ -28,6 +38,7 @@ def _date(value, label, errors):
 
 
 def _parse(f):
+    """Parse and validate search form values into criteria and messages."""
     errors = []
     category = None
     if f.get("category"):
@@ -36,18 +47,24 @@ def _parse(f):
         except ValueError:
             errors.append("Unknown category.")
     max_price = None
-    if f.get("max_price"):
+    if f.get("max_price", "").strip():
         try:
             max_price = float(f["max_price"])
+            if not isfinite(max_price) or max_price < 0:
+                errors.append("Max price must be zero or greater.")
         except ValueError:
-            errors.append("Max price must be a number.")
+            errors.append("Max price must be a number greater than or equal to zero.")
     criteria = SearchCriteria(
-        keywords=f.get("keywords", "").split(), category=category,
-        near=PLACES.get(f.get("near")), radius_km=30, max_price=max_price,
+        keywords=sanitize_keywords(f.get("keywords", "")),
+        category=category,
+        near=PLACES.get(f.get("near")),
+        radius_km=30,
+        max_price=max_price,
         check_in=_date(f.get("check_in"), "Check-in", errors),
         check_out=_date(f.get("check_out"), "Check-out", errors),
         accessibility=f.getlist("accessibility"),
-        language=f.get("language", "en"))
+        language=f.get("language", "en"),
+    )
     return criteria, errors
 
 
@@ -56,6 +73,7 @@ def search():
     f = request.args
     searched = bool(f)
     errors, results, exact = [], [], True
+    data_error = None
     if searched:
         criteria, errors = _parse(f)
         if not errors:
@@ -63,20 +81,38 @@ def search():
                 results, exact = _catalogue().find_listings(criteria)
             except ValueError as error:
                 errors.append(str(error))
-    return render_template("search.html", f=f, searched=searched,
-                           errors=errors, results=results, exact=exact,
-                           lang=f.get("language", "en"),
-                           categories=ListingCategory, places=PLACES)
+            except Exception:
+                current_app.logger.exception("Search data could not be loaded")
+                data_error = "We couldn't load listings right now. Please try again."
+    return render_template(
+        "search.html",
+        f=f,
+        searched=searched,
+        errors=errors,
+        results=results,
+        exact=exact,
+        lang=f.get("language", "en"),
+        categories=CATEGORIES,
+        places=PLACE_NAMES,
+        language_options=LANGUAGE_OPTIONS,
+        loading=False,
+        data_error=data_error,
+    )
 
 
 @search_bp.route("/compare")
 def compare():
+    """Render a comparison for the selected listing IDs."""
     ids = [int(i) for i in request.args.getlist("ids") if i.isdigit()]
-    listings = [l for l in (_catalogue().get_listing(i) for i in ids) if l]
+    listings = [
+        listing
+        for listing in (_catalogue().get_listing(listing_id) for listing_id in ids)
+        if listing
+    ]
     rows, keys, error = [], [], None
     try:
         rows = _catalogue().build_comparison(listings)
-        keys = ["name"] + sorted(k for k in rows[0] if k != "name")
+        keys = ["category", "type", "units", "rating"]
     except ValueError as e:
         error = str(e)
     return render_template("compare.html", rows=rows, keys=keys, error=error)
@@ -87,5 +123,6 @@ def detail(listing_id):
     listing = _catalogue().get_listing(listing_id)
     if listing is None:
         return render_template("listing.html", listing=None), 404
-    return render_template("listing.html", listing=listing,
-                           permits=getattr(listing, "permits", []))
+    return render_template(
+        "listing.html", listing=listing, permits=getattr(listing, "permits", [])
+    )

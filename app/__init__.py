@@ -1,26 +1,30 @@
 """Flask application factory. Builds the system through SystemBootstrapper."""
+
 from flask import Flask, render_template
 
 from app.bootstrap import SystemBootstrapper
 
 
 def create_app() -> Flask:
-    """Create the web app. The portals (PublicPortal, ManagementConsole) are registered here."""
+    """Create the web app and register its public page routes."""
     bootstrapper = SystemBootstrapper()
     context = bootstrapper.start()
 
     app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
     app.config["SECRET_KEY"] = context.config.secret_key
-    app.extensions["tourism"] = context   # portals read the shared objects from here
+    app.extensions["tourism"] = context  # portals read the shared objects from here
 
     @app.route("/")
     def home():
-        return render_template("home.html")
+        from app.services.search_options import CATEGORIES
+
+        return render_template("home.html", categories=CATEGORIES)
 
     # TODO (owners): register your routes or blueprints here, for example
     #   from app.web.search_routes import search_bp; app.register_blueprint(search_bp)
 
     from app.web.search_routes import search_bp
+
     app.register_blueprint(search_bp)
-    
+
     return app

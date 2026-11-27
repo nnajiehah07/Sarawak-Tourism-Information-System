@@ -1,85 +1,50 @@
 # Sarawak Tourism Information System
 
-SWE30003 Software Architectures and Design, Assignment 3 (Design Implementation), Group 5, Swinburne University of Technology Sarawak Campus.
+Flask web app for finding Sarawak tourism listings. The public pages include a Home screen, searchable listing results, listing details, and side-by-side comparison.
 
-## What the app is for
+## Tech stack and coding standard
 
-A web application that helps tourists find and book tourism services in Sarawak, and helps the tourism association manage the information shown. It is the implementation of our Assignment 2 object design.
-
-**Tourists and visitors can:**
-- Search and filter listings (accommodation, transport, dining, attractions) in English, Malay or Chinese
-- See nearest matches when nothing matches exactly, and compare up to four listings
-- Book accommodation or transport with a provisional hold, then pay through a (simulated) payment page
-- Write a review (sign-in required), which is held for moderation if it is flagged
-
-**Service providers can:**
-- Submit a new listing or an update through a public form (no account needed). Nothing goes live until staff approve it.
-
-**Association staff can:**
-- Sign in with password and second factor, with role-based access
-- Moderate flagged reviews and approve or reject listing submissions
-- View activity reports and audit records
-
-External services (payment, reservation, email, identity) are simulated, so no real accounts or keys are needed.
-
-## Tech stack
-
-- Python 3.9+ and Flask
-- Jinja2 templates with Bootstrap
-- SQLite, accessed only through the `DataStore` class
-- pytest for tests
+- Python 3.9+, Flask, Jinja2, and Bootstrap 5.
+- pytest for unit and application tests.
+- Ruff applies the Python style standard: PEP 8 conventions, 88-character lines, import sorting, and formatting.
 
 ## Setup
 
-1. Install Python 3.9 or later and check it with `python --version` (use `python3` and `pip3` if needed).
-2. Create and activate a virtual environment:
-   - Windows: `python -m venv env` then `.\env\Scripts\activate`
-   - Mac or Linux: `python3 -m venv env` then `source env/bin/activate`
-3. Install the dependencies: `pip install -r requirements.txt`
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+```
 
 ## Run
 
-- Windows: `set FLASK_APP=main` then `flask run`
-- Mac or Linux: `export FLASK_APP=main` then `flask run`
-
-Open http://127.0.0.1:5000/ in a browser. Stop the server with Ctrl+C.
-
-Demo accounts: [fill in after the sample data is created]
-
-## Run the tests
-
-`pytest`
-
-## Project structure
-
+```sh
+export FLASK_APP=main
+flask run
 ```
+
+Open http://127.0.0.1:5000. For the standalone development server, run `python3 main.py`.
+
+## Quality checks
+
+```sh
+ruff check .
+ruff format --check .
+pytest
+```
+
+## Folder structure
+
+```text
 app/
-  domain/           Listing, Booking, Review, Payment, users ...
-  services/         ListingCatalogue, ListingManager, BookingManager ...
-  infrastructure/   DataStore, gateways, AuditLog, ActivityLog
-  web/              PublicPortal, ManagementConsole, templates
-  bootstrap.py      SystemBootstrapper (creates and connects all objects)
-tests/
-main.py
-requirements.txt
+  domain/          Listing and other domain models
+  services/        Catalogue, sample data, and search options/rules
+  infrastructure/  Persistence adapters and external service gateways
+  web/             Flask routes and Jinja templates
+tests/             Unit tests
+main.py            Flask entry point
+requirements.txt   Runtime and development dependencies
+pyproject.toml     Ruff lint and formatter configuration
 ```
 
-## Team and ownership
-
-| Member | Owns |
-|---|---|
-| Nur Najiehah | Project skeleton, DataStore, gateways, SystemBootstrapper |
-| Nicholina Sheron | Listing classes, ListingCatalogue, search and compare |
-| Muzamil Khan Jakhro | Tourist, StaffMember, sign-in, reviews and moderation |
-| Ji Yan Lim | Booking, Payment, BookingManager, PaymentManager |
-| Tan Chang Yee | ListingSubmission, ListingManager, AuditLog, ActivityLog, ReportGenerator |
-
-## Git workflow
-
-- `main` must always run. Do not commit to it directly.
-- Work on your own branch, for example `feature/nicholina-listing`.
-- Open a pull request when a module works. One other member reviews it and Najiehah merges.
-- Edit only your own files. Ask Najiehah to change shared files (`bootstrap.py`, `requirements.txt`, base template).
-- Run `git pull` before you start and before you push. Never force-push.
-- Write clear commit messages, for example `Add Booking.change_status transitions`.
-- Follow PEP 8 and comment every class and method.
+Search input validation and filtering live in `SearchCriteria` and `ListingCatalogue`; HTTP parsing/rendering lives in `app.web.search_routes`; shared category, language, and comparison values live in `search_options.py`.

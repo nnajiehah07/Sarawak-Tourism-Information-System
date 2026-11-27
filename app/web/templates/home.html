@@ -2,6 +2,12 @@
 {% block content %}
 <div class="text-center py-5">
   <h1>Welcome to Sarawak Tourism</h1>
-  <p class="lead">Find, compare and book accommodation, transport, food and attractions.</p>
+  <p class="lead">Explore places to stay, local transport, food and attractions across Sarawak.</p>
+  <a class="btn btn-primary btn-lg" href="/search">Start searching</a>
+  <div class="mt-4 d-flex justify-content-center flex-wrap gap-2" aria-label="Search by category">
+    {% for category in categories %}
+      <a class="btn btn-outline-primary" href="/search?category={{ category.value|urlencode }}">{{ category.value }}</a>
+    {% endfor %}
+  </div>
 </div>
 {% endblock %}

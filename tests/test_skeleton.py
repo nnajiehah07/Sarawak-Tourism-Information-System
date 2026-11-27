@@ -2,7 +2,6 @@
 import pytest
 
 from app import create_app
-from app.config import AppConfig
 from app.domain.user_account import UserAccount
 from app.infrastructure.data_store import DataStore
 from app.infrastructure.gateways import (

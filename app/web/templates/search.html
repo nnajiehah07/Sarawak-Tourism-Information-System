@@ -2,22 +2,21 @@
 {% block title %}Search - Sarawak Tourism{% endblock %}
 {% block content %}
 {% include "_styles.html" %}
-{% set icons = {'Accommodation': '', 'Transport': '', 'Dining': '', 'Attraction': '', 'General': ''} %}
+{% set icons = {'Accommodation': '🏨', 'Transport': '🚌', 'Dining': '🍜', 'Attraction': '🌴', 'General': '📍'} %}
 
 <div class="hero">
   <h1>Find your Sarawak trip</h1>
   <p class="lead mb-3">Search stays, transport, food and attractions in one place.</p>
   <div class="d-flex flex-wrap gap-2">
-    {% for c in categories %}
-    <a class="btn btn-light btn-sm cat-chip" href="/search?category={{ c.value }}">{{ icons[c.value] }} {{ c.value }}</a>
-    {% endfor %}
+    {% for c in categories %}<a class="btn btn-light btn-sm cat-chip" href="/search?category={{ c.value|urlencode }}">{{ icons[c.value] }} {{ c.value }}</a>{% endfor %}
   </div>
 </div>
 
 <form method="get" action="/search" class="card card-body shadow-sm mb-4">
+  <p id="loadingState" class="alert alert-info mb-3" role="status" hidden>Searching listings…</p>
   <div class="row g-3">
     <div class="col-md-4"><label class="form-label">Keywords</label>
-      <input class="form-control" name="keywords" placeholder="e.g. homestay, laksa" value="{{ f.get('keywords','') }}"></div>
+      <input class="form-control" name="keywords" placeholder="e.g. homestay, laksa" value="{{ f.get('keywords','') }}" maxlength="120" aria-describedby="keywordsHelp"><small id="keywordsHelp" class="form-text">Search listing names.</small></div>
     <div class="col-md-4"><label class="form-label">Category</label>
       <select class="form-select" name="category">
         <option value="">Any</option>
@@ -31,16 +30,14 @@
         {% for p in places %}<option {{ 'selected' if f.get('near') == p }}>{{ p }}</option>{% endfor %}
       </select></div>
     <div class="col-md-3"><label class="form-label">Max price (RM)</label>
-      <input class="form-control" name="max_price" placeholder="e.g. 100" value="{{ f.get('max_price','') }}"></div>
+      <input class="form-control" type="number" min="0" step="any" name="max_price" placeholder="e.g. 100" value="{{ f.get('max_price','') }}"></div>
     <div class="col-md-3"><label class="form-label">Check-in</label>
       <input type="date" class="form-control" name="check_in" value="{{ f.get('check_in','') }}"></div>
     <div class="col-md-3"><label class="form-label">Check-out</label>
       <input type="date" class="form-control" name="check_out" value="{{ f.get('check_out','') }}"></div>
     <div class="col-md-3"><label class="form-label">Language</label>
       <select class="form-select" name="language">
-        <option value="en" {{ 'selected' if lang == 'en' }}>English</option>
-        <option value="ms" {{ 'selected' if lang == 'ms' }}>Bahasa Melayu</option>
-        <option value="zh" {{ 'selected' if lang == 'zh' }}>中文</option>
+        {% for code, label in language_options %}<option value="{{ code }}" {{ 'selected' if lang == code }}>{{ label }}</option>{% endfor %}
       </select></div>
     <div class="col-12">
       <span class="me-3 fw-semibold">Accessibility:</span>
@@ -53,18 +50,25 @@
     </div>
     <div class="col-12 d-flex gap-2">
       <button class="btn btn-primary px-4">Search</button>
-      <a class="btn btn-outline-secondary" href="/search">Clear</a>
+      <a class="btn btn-outline-secondary" href="/search">Clear / Reset</a>
     </div>
   </div>
 </form>
+<script>
+  document.querySelector('form[action="/search"]').addEventListener('submit', function () {
+    document.getElementById('loadingState').hidden = false;
+  });
+</script>
 
-{% for e in errors %}<div class="alert alert-danger">⚠️ {{ e }}</div>{% endfor %}
+{% for e in errors %}<div class="alert alert-danger" role="alert">⚠️ {{ e }}</div>{% endfor %}
+{% if data_error %}<div class="alert alert-danger" role="alert">{{ data_error }}</div>{% endif %}
+{% if loading %}<p role="status">Loading listings…</p>{% endif %}
 
 {% if searched and not errors %}
   {% if not results %}
-    <div class="alert alert-warning">😕 No listings found. Try removing some filters.</div>
+    <div class="alert alert-warning" role="status" aria-live="polite"><h2 class="h5">No results found</h2><p class="mb-0">Try changing your keywords or filters.</p></div>
   {% else %}
-    <h4 class="mb-3">{{ results|length }} result{{ '' if results|length == 1 else 's' }}</h4>
+    <h2 class="h4 mb-3" aria-live="polite" role="status">{{ results|length }} result{{ '' if results|length == 1 else 's' }}</h2>
     {% if not exact %}
     <div class="alert alert-info">No exact match, so these are the <b>nearest matches</b> (some filters were relaxed).</div>
     {% endif %}
@@ -106,7 +110,7 @@
       </div>
       <div class="compare-bar d-flex justify-content-between align-items-center">
         <span><b id="count">0</b> selected (choose 2 to 4)</span>
-        <button class="btn btn-success" id="compareBtn" disabled>Compare selected</button>
+        <button class="btn btn-compare" id="compareBtn" disabled>Compare selected</button>
       </div>
     </form>
     <script>
@@ -115,7 +119,7 @@
       function update() {
         const n = [...boxes].filter(b => b.checked).length;
         document.getElementById('count').textContent = n;
-        btn.disabled = n < 2;
+        btn.disabled = n < 2 || n > 4;
         boxes.forEach(b => { if (!b.checked) b.disabled = n >= 4; });
       }
       boxes.forEach(b => b.addEventListener('change', update));
