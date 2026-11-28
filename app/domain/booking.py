@@ -48,6 +48,14 @@ class Booking(Entity):
         return self._booking_id
 
     @property
+    def listing_id(self):
+        return self._listing_id
+
+    @property
+    def tourist_id(self):
+        return self._tourist_id
+
+    @property
     def date_range(self):
         return self._date_range
 

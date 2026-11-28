@@ -1,4 +1,6 @@
 """Payment coordination using signed simulated gateway notifications."""
+import logging
+import sqlite3
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -62,11 +64,24 @@ class PaymentManager:
                 raise ValueError('Amount does not match outstanding balance')
             payment = Payment(uuid4().hex, booking_id, payload['amount'], payload['outcome'], ref)
             booking.add_payment(payment)
-            if payment.is_successful() and booking.is_paid_in_full():
-                self._booking_manager.confirm_reservation(booking)
-            self._data_store.save_together([payment, booking])
+            try:
+                if payment.is_successful() and booking.is_paid_in_full():
+                    self._booking_manager.confirm_reservation(booking, persist=True,
+                                                              related=[payment])
+                else:
+                    self._data_store.save_together([payment, booking])
+            except (sqlite3.Error, RuntimeError) as error:
+                # With the shared SQLite simulator, none of the three records
+                # has committed. The same signed notification can be replayed.
+                logging.getLogger(__name__).exception("Payment outcome not completed")
+                raise RuntimeError("Payment outcome could not be completed. "
+                                   "Replay the last notification before starting another payment.") from error
             if payment.is_successful():
-                self._email_gateway.send(booking.tourist_email, booking.preferred_language,
-                                         'Payment receipt', f'Booking {booking_id}: RM {payment.amount}')
+                try:
+                    self._email_gateway.send(booking.tourist_email, booking.preferred_language,
+                                             'Payment receipt', f'Booking {booking_id}: RM {payment.amount}')
+                except Exception:
+                    # A failed email must not make an already committed payment look failed.
+                    logging.getLogger(__name__).exception("Receipt delivery failed for %s", booking_id)
                 return 'confirmed'
             return 'declined'

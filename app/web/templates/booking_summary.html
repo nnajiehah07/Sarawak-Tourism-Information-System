@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Booking summary{% endblock %}
+{% block content %}
+<a href="{{ url_for('search.search') }}">← Search listings</a>
+<h1 class="h3 mt-3">{{ 'Booking confirmed' if booking.status.value == 'Confirmed' else 'Booking summary' }}</h1>
+<div class="card shadow-sm mb-3"><div class="card-body">
+<h2 class="h5">{{ listing.names['en'] if listing else 'Listing ' ~ booking.listing_id }}</h2>
+<p><strong>Status:</strong> <span class="badge {{ 'bg-success' if booking.status.value == 'Confirmed' else 'bg-secondary' }}">{{ booking.status.value }}</span></p>
+<dl class="row"><dt class="col-sm-4">Booking reference</dt><dd class="col-sm-8 text-break">{{ booking.entity_id }}</dd><dt class="col-sm-4">Dates</dt><dd class="col-sm-8">{{ booking.date_range[0] }} to {{ booking.date_range[1] }}</dd><dt class="col-sm-4">Total quote</dt><dd class="col-sm-8">RM{{ details.quote.price }}</dd><dt class="col-sm-4">Outstanding amount</dt><dd class="col-sm-8">RM{{ booking.amount_due() }}</dd><dt class="col-sm-4">Cancellation policy</dt><dd class="col-sm-8">{{ details.quote.cancellation_policy }}</dd>{% if booking.status.value in ['Held','AwaitingPayment'] %}<dt class="col-sm-4">Hold expiry (UTC)</dt><dd class="col-sm-8">{{ details.hold_expires_at }}</dd>{% endif %}</dl>
+{% if pending_notification %}<div class="alert alert-warning">Payment outcome is not yet recorded. Replay the last notification before starting another payment.</div>{% elif booking.status.value in ['Held','AwaitingPayment'] %}<form method="post" action="{{ url_for('booking.start_payment', booking_id=booking.entity_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-primary">{{ 'Pay again' if booking.payments else 'Pay now' }}</button></form>{% elif booking.status.value == 'Expired' %}<div class="alert alert-warning">Hold expired. Return to search to create a new booking.</div>{% elif booking.status.value == 'Confirmed' %}<div class="alert alert-success">Reservation confirmed. Receipt delivery is simulated; no real email or payment is sent.</div>{% endif %}
+</div></div>
+{% if booking.payments %}<h2 class="h5">Payment attempts</h2><table class="table table-striped"><thead><tr><th>Reference</th><th>Amount</th><th>Outcome</th></tr></thead><tbody>{% for p in details.payments %}<tr><td class="text-break">{{ p.gateway_ref }}</td><td>RM{{ p.amount }}</td><td>{{ p.outcome }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if session.get('booking_attempt', {}).get('booking') == booking.entity_id and session.get('booking_attempt', {}).get('payload') %}<form method="post" action="{{ url_for('booking.replay', booking_id=booking.entity_id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn btn-outline-secondary">Replay last notification (demo test)</button></form>{% endif %}
+{% endblock %}

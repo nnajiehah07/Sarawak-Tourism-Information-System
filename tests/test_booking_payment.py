@@ -142,3 +142,29 @@ def test_non_bookable_listing(system, monkeypatch):
     monkeypatch.setattr(system.listing, 'is_bookable', lambda: False)
     with pytest.raises(ValueError):
         book(system)
+
+
+def test_real_listings_and_overlapping_dates(system):
+    from app.services.sample_listings import build_listings
+
+    listings = build_listings()
+    first = system.bm.request_booking(system.tourist, listings[0],
+                                      ('2026-12-15', '2026-12-17'))
+    assert first['booking'].listing_id == 1
+    for _ in range(3):
+        assert system.bm.request_booking(system.tourist, listings[0],
+                                         ('2026-12-16', '2026-12-18'))['available']
+    assert not system.bm.request_booking(system.tourist, listings[0],
+                                         ('2026-12-16', '2026-12-18'))['available']
+    assert system.bm.request_booking(system.tourist, listings[0],
+                                     ('2026-12-17', '2026-12-18'))['available']
+    with pytest.raises(ValueError, match='not bookable'):
+        system.bm.request_booking(system.tourist, listings[5],
+                                  ('2026-12-15', '2026-12-17'))
+
+
+def test_expired_booking_does_not_block_new_hold(system):
+    b = book(system)
+    system.bm.release_expired_holds(datetime.now(timezone.utc) + timedelta(minutes=16))
+    assert system.store.load(Booking, b.entity_id).status is BookingStatus.EXPIRED
+    assert book(system).status is BookingStatus.HELD
