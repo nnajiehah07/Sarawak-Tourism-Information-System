@@ -2,6 +2,9 @@
 {% block title %}Listing - Sarawak Tourism{% endblock %}
 {% block content %}
 {% include "_styles.html" %}
+{% set errors = errors|default({}, true) %}
+{% set values = values|default({}, true) %}
+{% set published_reviews = reviews|default([], true) %}
 {% set icons = {'Accommodation': '🏨', 'Transport': '🚌', 'Dining': '🍜', 'Attraction': '🌴', 'General': '📍'} %}
 {% if not listing %}
   <div class="alert alert-warning">Listing not found.</div>
@@ -64,6 +67,62 @@
           <a class="btn btn-warning btn-sm" href="{{ p.application_link }}">Apply for permit</a>
           {% endfor %}
         {% endif %}
+      </div></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-4 mt-1" id="reviews">
+    <div class="col-lg-8">
+      <h2 class="h5">Reviews</h2>
+      {% for review in published_reviews %}
+      <div class="card shadow-sm mb-2"><div class="card-body py-2">
+        <div class="d-flex justify-content-between">
+          <div><b>{{ review.tourist_name or 'Tourist' }}</b>
+            <span class="stars">{{ '★' * review.stars }}{{ '☆' * (5 - review.stars) }}</span></div>
+          <small class="text-muted">{{ review.submitted_at or '' }}</small>
+        </div>
+        <p class="mb-0 small">{{ review.text }}</p>
+      </div></div>
+      {% else %}
+      <div class="alert alert-light border small">No published reviews yet.</div>
+      {% endfor %}
+    </div>
+
+    <div class="col-lg-4">
+      {% if tourist %}
+      {% macro field_error(name) %}{% if errors.get(name) %}<div class="invalid-feedback d-block">{{ errors[name] }}</div>{% endif %}{% endmacro %}
+      <form method="post" action="{{ url_for('reviews.submit_review', listing_id=listing.listing_id) }}"
+            class="card shadow-sm" novalidate><div class="card-body">
+        <h2 class="h5">Write a review</h2>
+        <p class="text-muted small">Signed in as <b>{{ tourist.display_name() }}</b>. Reviews appear at once unless our team needs to check them.</p>
+        {% if errors %}<div class="alert alert-danger" role="alert">
+          <b>Please fix {{ errors|length }} problem{{ 's' if errors|length > 1 }} below.</b>
+          {% if errors.get('listing_id') %}<div>{{ errors['listing_id'] }}</div>{% endif %}</div>{% endif %}
+        <div class="mb-3">
+          <label class="form-label" for="stars">Stars</label>
+          <select class="form-select {{ 'is-invalid' if errors.get('stars') }}" id="stars" name="stars">
+            <option value="">Choose…</option>
+            {% for n in range(1, 6) %}
+            <option value="{{ n }}" {{ 'selected' if values.get('stars')|string == n|string }}>{{ '★' * n }}</option>
+            {% endfor %}
+          </select>
+          {{ field_error('stars') }}
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="text">Your review</label>
+          <textarea class="form-control {{ 'is-invalid' if errors.get('text') }}" id="text" name="text" rows="5" maxlength="20000">{{ values.get('text', '') }}</textarea>
+          <div class="form-text">20 to 20,000 characters.</div>
+          {{ field_error('text') }}
+        </div>
+        <button class="btn btn-primary" type="submit">Submit review</button>
+      </div></form>
+      {% else %}
+      <div class="card shadow-sm"><div class="card-body">
+        <h2 class="h5">Write a review</h2>
+        <p class="small mb-2">Sign in to review this listing.</p>
+        <a class="btn btn-outline-primary btn-sm"
+           href="{{ url_for('reviews.tourist_sign_in', next=request.path) }}">Tourist sign-in</a>
       </div></div>
       {% endif %}
     </div>

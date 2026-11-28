@@ -9,6 +9,7 @@ from app.domain.listing import ListingCategory
 from app.services.listing_catalogue import ListingCatalogue, SearchCriteria
 from app.services.sample_listings import NoLog, SampleStore
 from app.services.search_options import CATEGORIES, LANGUAGE_OPTIONS, sanitize_keywords
+from app.web.review_routes import render_listing_page
 
 search_bp = Blueprint("search", __name__)
 
@@ -120,9 +121,4 @@ def compare():
 
 @search_bp.route("/listing/<int:listing_id>")
 def detail(listing_id):
-    listing = _catalogue().get_listing(listing_id)
-    if listing is None:
-        return render_template("listing.html", listing=None), 404
-    return render_template(
-        "listing.html", listing=listing, permits=getattr(listing, "permits", [])
-    )
+    return render_listing_page(_catalogue().get_listing(listing_id))
