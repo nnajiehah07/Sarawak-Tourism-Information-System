@@ -10,6 +10,7 @@ class AppConfig:
     hold_minutes: int = 15               # unpaid booking hold length (DA2)
     payment_secret: str = "dev-secret"   # signs simulated payment notifications (DA4)
     secret_key: str = "dev-session-key"  # Flask session key
+    hold_check_seconds: int = 30         # periodic expiry interval
 
 
 def load_config() -> AppConfig:
@@ -19,4 +20,5 @@ def load_config() -> AppConfig:
         hold_minutes=int(os.environ.get("HOLD_MINUTES", "15")),
         payment_secret=os.environ.get("PAYMENT_SECRET", "dev-secret"),
         secret_key=os.environ.get("SECRET_KEY", "dev-session-key"),
+        hold_check_seconds=int(os.environ.get("HOLD_CHECK_SECONDS", "30")),
     )

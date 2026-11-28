@@ -52,17 +52,20 @@ class SystemBootstrapper:
         self.build_logging(ctx)                         # Stage 3
         self.build_catalogue(ctx)                       # Stage 4
         self.build_services(ctx)                        # Stage 5
-        self.register_timers(ctx)                       # Stage 6
-        self.seed_demo_data(ctx)                        # Stage 7
+        self.seed_demo_data(ctx)                        # Stage 6
+        self.restore_reservations(ctx)                 # Stage 7
+        self.register_timers(ctx)                      # Stage 8
         return ctx
 
     def build_infrastructure(self) -> AppContext:
         """Stage 2: one DataStore and one (simulated) gateway of each kind."""
+        store = DataStore(self._config.db_path)
         return AppContext(
             config=self._config,
-            data_store=DataStore(self._config.db_path),
+            data_store=store,
             payment_gateway=SimulatedPaymentGateway(self._config.payment_secret),
-            reservation_gateway=SimulatedReservationGateway(),
+            reservation_gateway=SimulatedReservationGateway(default_price=360.0, data_store=store,
+                                                           hold_minutes=self._config.hold_minutes),
             email_gateway=SimulatedEmailGateway(),
             identity_gateway=SimulatedIdentityGateway(),
         )
@@ -84,24 +87,54 @@ class SystemBootstrapper:
         ctx.catalogue = ListingCatalogue(ctx.extras["listing_store"], ctx.activity_log)
 
     def build_services(self, ctx: AppContext) -> None:
-        """Stage 5: managers built on the shared store, logs and gateways."""
+        """Stage 5: managers built on shared store, logs and gateways."""
+        from app.services.booking_manager import BookingManager
+        from app.services.payment_manager import PaymentManager
         from app.services.listing_manager import ListingManager
         from app.services.review_manager import ReviewManager
 
         ctx.listing_manager = ListingManager(
             ctx.data_store, ctx.audit_log, ctx.email_gateway, ctx.extras["listing_store"]
         )
+
         ctx.review_manager = ReviewManager(
             ctx.data_store, ctx.audit_log, ctx.email_gateway, ctx.extras["listing_store"]
         )
 
+        ctx.booking_manager = BookingManager(
+            ctx.reservation_gateway, ctx.catalogue, ctx.data_store,
+            ctx.config.hold_minutes, ctx.email_gateway
+        )
+        ctx.payment_manager = PaymentManager(
+            ctx.payment_gateway, ctx.booking_manager, ctx.data_store, ctx.email_gateway
+        )
+
+    def restore_reservations(self, ctx: AppContext) -> None:
+        """Recover legacy simulated holds and expire overdue bookings on startup."""
+        from app.domain.booking import Booking
+
+        for listing in ctx.extras["listing_store"].load_listings():
+            ctx.booking_manager.configure_capacity(listing)
+        for booking in ctx.data_store.find(Booking):
+            listing = ctx.catalogue.get_listing(booking.listing_id)
+            ref = getattr(listing, "reservation_ref", None)
+            if ref:
+                ctx.reservation_gateway.restore_booking(booking, ref)
+        ctx.booking_manager.release_expired_holds()
+
     def register_timers(self, ctx: AppContext) -> None:
-        """Stage 6 (C8). TODO (Ji Yan, Chang Yee): run booking_manager.release_expired_holds every minute
-        and report_generator.send_monthly_report at 03:00 on the first day of each month."""
+        """Register the expiry worker; the executable owns its lifecycle (C8)."""
+        from app.infrastructure.hold_expiry_worker import HoldExpiryWorker
+
+        ctx.extras["hold_expiry_worker"] = HoldExpiryWorker(
+            ctx.booking_manager, ctx.config.hold_check_seconds)
+        # Monthly reporting remains outside Scenario 2.
 
     def seed_demo_data(self, ctx: AppContext) -> None:
         """Stage 7 (prototype only). TODO (all): add your sample listings, provider, tourist and staff here."""
         self._seed_staff(ctx)
+        # Deterministic Scenario 2 fixture for the simulated provider.
+        ctx.reservation_gateway.blocked_dates_by_ref["R1"] = {"2026-12-12"}
 
     @staticmethod
     def _seed_staff(ctx: AppContext) -> None:

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Simulated payment{% endblock %}
+{% block content %}
+<h1 class="h3">Simulated payment service</h1>
+<div class="alert alert-info">No real transaction takes place. Do not enter card or bank information.</div>
+<div class="card shadow-sm"><div class="card-body"><p>Booking: <span class="text-break">{{ booking.entity_id }}</span></p><p class="fs-4">Amount: RM{{ booking.amount_due() }}</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="attempt_ref" value="{{ attempt_ref }}"><button class="btn btn-success" name="outcome" value="paid">Simulate successful payment</button> <button class="btn btn-outline-danger" name="outcome" value="declined">Simulate declined payment</button></form>
+<a class="btn btn-link mt-2" href="{{ url_for('booking.summary', booking_id=booking.entity_id) }}">Return to booking</a></div></div>
+{% endblock %}

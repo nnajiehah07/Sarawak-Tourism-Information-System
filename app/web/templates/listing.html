@@ -48,6 +48,13 @@
     </div>
 
     <div class="col-lg-4">
+      {% if listing.is_bookable is defined and listing.is_bookable() %}
+      <div class="card shadow-sm mb-3"><div class="card-body">
+        <h5>Reserve this listing</h5>
+        <p>Check dates and make a simulated reservation.</p>
+        <a class="btn btn-primary" href="{{ url_for('booking.book', listing_id=listing.listing_id) }}">Book now</a>
+      </div></div>
+      {% endif %}
       {% if listing.category.value == 'Attraction' %}
       <div class="card shadow-sm"><div class="card-body">
         <h5>🎫 Permit</h5>
