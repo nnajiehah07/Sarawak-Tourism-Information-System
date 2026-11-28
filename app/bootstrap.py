@@ -84,22 +84,14 @@ class SystemBootstrapper:
         ctx.catalogue = ListingCatalogue(ctx.extras["listing_store"], ctx.activity_log)
 
     def build_services(self, ctx: AppContext) -> None:
-        """Stage 5, in this order.
-
-        Done (Chang Yee): ctx.listing_manager = ListingManager(ctx.data_store, ctx.audit_log,
-                                                               ctx.email_gateway, listing_store)
-
-        TODO (Chang Yee): ctx.listing_manager = ListingManager(ctx.data_store, ctx.audit_log, ctx.email_gateway)
-        TODO (Muzamil):   ctx.review_manager = ReviewManager(ctx.data_store, ctx.audit_log, ctx.email_gateway)
-        TODO (Ji Yan):    ctx.booking_manager = BookingManager(ctx.reservation_gateway, ctx.catalogue,
-                                                               ctx.data_store, ctx.config.hold_minutes)
-        TODO (Ji Yan):    ctx.payment_manager = PaymentManager(ctx.payment_gateway, ctx.booking_manager,
-                                                               ctx.data_store, ctx.email_gateway)
-        TODO (Chang Yee): ctx.report_generator = ReportGenerator(ctx.activity_log, ctx.data_store, ctx.email_gateway)
-        """
+        """Stage 5: managers built on the shared store, logs and gateways."""
         from app.services.listing_manager import ListingManager
+        from app.services.review_manager import ReviewManager
 
         ctx.listing_manager = ListingManager(
+            ctx.data_store, ctx.audit_log, ctx.email_gateway, ctx.extras["listing_store"]
+        )
+        ctx.review_manager = ReviewManager(
             ctx.data_store, ctx.audit_log, ctx.email_gateway, ctx.extras["listing_store"]
         )
 

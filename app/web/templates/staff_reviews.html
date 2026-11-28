@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Review moderation - Sarawak Tourism{% endblock %}
+{% block content %}
+{% include "_styles.html" %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Review moderation</h1>
+  <div class="small">Signed in as <b>{{ staff.display_name() }}</b> ({{ staff.role.value }})
+    · <a href="{{ url_for('listing_admin.staff_submissions') }}">Listing submissions</a>
+    · <a href="{{ url_for('listing_admin.staff_sign_out') }}">Sign out</a></div>
+</div>
+
+<h2 class="h5">Waiting for a decision ({{ queue|length }})</h2>
+{% if not queue %}
+  <div class="alert alert-light border">No reviews are waiting.</div>
+{% endif %}
+{% for review, listing_name in queue %}
+<div class="card shadow-sm mb-3 listing-card"><div class="card-body">
+  <div class="d-flex justify-content-between">
+    <div><b>{{ listing_name }}</b>
+      <span class="badge {{ 'bg-danger' if review.status.value == 'Flagged' else 'bg-warning text-dark' }}">{{ review.status.value }}</span></div>
+    <div class="small text-muted">{{ review.entity_id }} · submitted {{ review.submitted_at }}</div>
+  </div>
+  <div class="small text-muted mb-2">From {{ review.tourist_name or 'Tourist' }} ({{ review.tourist_id }})</div>
+  <div class="stars mb-1">{{ '★' * review.stars }}{{ '☆' * (5 - review.stars) }}</div>
+  <p class="mb-2">{{ review.text }}</p>
+  {% if review.flag_reasons %}
+  <div class="alert alert-warning py-2 small mb-2" role="alert">
+    <b>Flagged:</b> {{ review.flag_reasons|join('; ') }}
+  </div>
+  {% endif %}
+  <div class="d-flex flex-wrap gap-2 align-items-start">
+    <form method="post" action="{{ url_for('reviews.publish_review', review_id=review.entity_id) }}">
+      <button class="btn btn-success" type="submit">Publish</button>
+    </form>
+    <form method="post" action="{{ url_for('reviews.hold_review', review_id=review.entity_id) }}">
+      <button class="btn btn-outline-secondary" type="submit">Hold</button>
+    </form>
+    <form method="post" class="d-flex gap-2 flex-grow-1"
+          action="{{ url_for('reviews.reject_review', review_id=review.entity_id) }}">
+      <input class="form-control" name="reason" placeholder="Reason for rejecting (required)">
+      <button class="btn btn-outline-danger" type="submit">Reject</button>
+    </form>
+  </div>
+</div></div>
+{% endfor %}
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-6">
+    <h2 class="h5">Recent decisions</h2>
+    <table class="table table-sm bg-white">
+      <thead><tr><th>Review</th><th>Listing</th><th>Decision</th><th>By</th></tr></thead>
+      <tbody>
+      {% for review, listing_name in decided %}
+        <tr><td>{{ review.entity_id }}</td><td>{{ listing_name }}</td>
+          <td><span class="badge {{ 'bg-success' if review.status.value == 'Published' else 'bg-danger' }}">{{ review.status.value }}</span>
+            {% if review.rejection_reason %}<div class="small text-muted">{{ review.rejection_reason }}</div>{% endif %}</td>
+          <td>{{ review.decided_by }} · {{ review.decided_at }}</td></tr>
+      {% else %}<tr><td colspan="4" class="text-muted">None yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <h2 class="h5 mt-4">Audit log (S5)</h2>
+    <table class="table table-sm bg-white">
+      <thead><tr><th>When</th><th>Staff</th><th>Action</th><th>Before → after</th></tr></thead>
+      <tbody>
+      {% for e in audit %}
+        <tr><td class="small">{{ e.recorded_at.strftime('%d %b %H:%M') }}</td><td>{{ e.staff_id }}</td>
+          <td>{{ e.action }}<div class="small text-muted">{{ e.target }}</div></td>
+          <td class="small">{% for k, v in e.after.items() %}{{ k }}: {{ e.before.get(k, '') }} → <b>{{ v }}</b><br>{% endfor %}</td></tr>
+      {% else %}<tr><td colspan="4" class="text-muted">No entries yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="col-lg-6">
+    <h2 class="h5">Emails sent (simulated)</h2>
+    {% for m in outbox %}
+      <div class="card mb-2"><div class="card-body py-2 small">
+        <div><b>To:</b> {{ m.to }} · {{ m.language }} · <b>{{ m.subject }}</b></div>
+        <div class="text-muted">{{ m.body }}</div>
+      </div></div>
+    {% else %}<div class="text-muted small">No emails sent yet.</div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -145,6 +145,11 @@ class Listing(ABC):
             "count": self._count,
         }
 
+    @property
+    def reviews(self):
+        """Reviews currently used for the rating summary."""
+        return list(self._reviews)
+
 
 class Accommodation(Listing):
     def __init__(

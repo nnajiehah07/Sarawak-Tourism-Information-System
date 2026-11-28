@@ -35,4 +35,8 @@ def create_app() -> Flask:
 
     app.register_blueprint(listing_admin_bp)
 
+    from app.web.review_routes import review_bp
+
+    app.register_blueprint(review_bp)
+
     return app
