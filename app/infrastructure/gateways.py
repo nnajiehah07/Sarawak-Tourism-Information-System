@@ -3,6 +3,7 @@
 Managers depend only on the abstract classes, so a real service can replace a
 simulated one without changing any manager.
 """
+
 import hashlib
 import hmac
 import json
@@ -76,11 +77,15 @@ class SimulatedPaymentGateway(PaymentGateway):
 
     def sign(self, payload: dict) -> str:
         """Create the signature the real service would add (used by tests and demos)."""
-        body = json.dumps({k: v for k, v in payload.items() if k != "signature"}, sort_keys=True)
+        body = json.dumps(
+            {k: v for k, v in payload.items() if k != "signature"}, sort_keys=True
+        )
         return hmac.new(self._secret, body.encode(), hashlib.sha256).hexdigest()
 
     def verify_signature(self, payload: dict) -> bool:
-        return hmac.compare_digest(self.sign(payload), str(payload.get("signature", "")))
+        return hmac.compare_digest(
+            self.sign(payload), str(payload.get("signature", ""))
+        )
 
 
 class SimulatedReservationGateway(ReservationGateway):
@@ -110,12 +115,18 @@ class SimulatedReservationGateway(ReservationGateway):
         return start.isoformat(), end.isoformat()
 
     def _records(self):
-        return (self._store.find(ReservationRecord) if self._store is not None
-                else list(self._holds.values()))
+        return (
+            self._store.find(ReservationRecord)
+            if self._store is not None
+            else list(self._holds.values())
+        )
 
     def _get(self, ref):
-        return (self._store.load(ReservationRecord, ref) if self._store is not None
-                else self._holds.get(ref))
+        return (
+            self._store.load(ReservationRecord, ref)
+            if self._store is not None
+            else self._holds.get(ref)
+        )
 
     def _save(self, record):
         if self._store is not None:
@@ -137,9 +148,12 @@ class SimulatedReservationGateway(ReservationGateway):
             return 0
         events = {}
         for record in self._records():
-            if (record.reservation_ref != ref or record.expired(now)
-                    or record.status not in ("Held", "Confirmed")
-                    or not (start < record.end and record.start < end)):
+            if (
+                record.reservation_ref != ref
+                or record.expired(now)
+                or record.status not in ("Held", "Confirmed")
+                or not (start < record.end and record.start < end)
+            ):
                 continue
             arrival, departure = max(start, record.start), min(end, record.end)
             events[arrival] = events.get(arrival, 0) + 1
@@ -156,10 +170,15 @@ class SimulatedReservationGateway(ReservationGateway):
     def get_availability(self, reservation_ref: str, dates: tuple) -> dict:
         start, end = self._dates(dates)
         with self._lock:
-            remaining = self._remaining(reservation_ref, start, end, datetime.now(timezone.utc))
-        return {"available": remaining > 0, "remaining_units": remaining,
-                "price": self._default_price,
-                "cancellation_policy": "Free cancellation up to 48 hours before"}
+            remaining = self._remaining(
+                reservation_ref, start, end, datetime.now(timezone.utc)
+            )
+        return {
+            "available": remaining > 0,
+            "remaining_units": remaining,
+            "price": self._default_price,
+            "cancellation_policy": "Free cancellation up to 48 hours before",
+        }
 
     def place_hold(self, reservation_ref: str, dates: tuple) -> str:
         start, end = self._dates(dates)
@@ -169,8 +188,15 @@ class SimulatedReservationGateway(ReservationGateway):
             if not self._available(reservation_ref, start, end, now):
                 return ""
             ref = "HOLD-" + uuid.uuid4().hex
-            self._save(ReservationRecord(ref, reservation_ref, start, end,
-                                         (now + timedelta(minutes=self._hold_minutes)).isoformat()))
+            self._save(
+                ReservationRecord(
+                    ref,
+                    reservation_ref,
+                    start,
+                    end,
+                    (now + timedelta(minutes=self._hold_minutes)).isoformat(),
+                )
+            )
             return ref
 
     def hold_expiry(self, hold_ref):
@@ -226,9 +252,16 @@ class SimulatedReservationGateway(ReservationGateway):
                 self.release_hold(booking.hold_ref)
                 return
             start, end = booking.date_range
-            self._save(ReservationRecord(booking.hold_ref, reservation_ref, start, end,
-                                         data["hold_expires_at"],
-                                         "Confirmed" if data["status"] == "Confirmed" else "Held"))
+            self._save(
+                ReservationRecord(
+                    booking.hold_ref,
+                    reservation_ref,
+                    start,
+                    end,
+                    data["hold_expires_at"],
+                    "Confirmed" if data["status"] == "Confirmed" else "Held",
+                )
+            )
 
 
 class SimulatedEmailGateway(EmailGateway):
@@ -238,7 +271,9 @@ class SimulatedEmailGateway(EmailGateway):
         self.outbox: List[dict] = []
 
     def send(self, address: str, language: str, subject: str, body: str) -> None:
-        self.outbox.append({"to": address, "language": language, "subject": subject, "body": body})
+        self.outbox.append(
+            {"to": address, "language": language, "subject": subject, "body": body}
+        )
 
 
 class SimulatedIdentityGateway(IdentityGateway):

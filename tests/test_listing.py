@@ -4,12 +4,16 @@ from app.services.listing_catalogue import ListingCatalogue, SearchCriteria
 
 
 class FakeStore:
-    def __init__(self, items): self.items = items
-    def load_listings(self): return self.items
+    def __init__(self, items):
+        self.items = items
+
+    def load_listings(self):
+        return self.items
 
 
 class FakeLog:
-    def record_search(self, *a): pass
+    def record_search(self, *a):
+        pass
 
 
 def home(i, loc=(1.7, 110.4)):
@@ -23,7 +27,8 @@ def test_new_member_label():
 def test_nearest_match_when_none_exact():
     cat = ListingCatalogue(FakeStore([home(1)]), FakeLog())
     res, exact = cat.find_listings(
-        SearchCriteria(near=(3.1, 101.6), radius_km=5))  # far away (KL)
+        SearchCriteria(near=(3.1, 101.6), radius_km=5)
+    )  # far away (KL)
     assert exact is False and len(res) == 1
 
 

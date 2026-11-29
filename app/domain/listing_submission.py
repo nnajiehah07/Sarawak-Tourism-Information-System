@@ -68,9 +68,7 @@ class ListingSubmission(Entity):
         self._provider_email = (provider_email or "").strip()
         self._proposed_changes = dict(proposed_changes or {})
         self._listing_id = listing_id  # None means a new listing
-        self._provider_id = (
-            provider_id  # set by ListingManager once identified
-        )
+        self._provider_id = provider_id  # set by ListingManager once identified
         self._submitted_on = submitted_on or date.today()
         self._status = status
         self._decided_by = decided_by
@@ -148,13 +146,10 @@ class ListingSubmission(Entity):
         """
         errors: Dict[str, str] = {}
         if not self._registration_no:
-            errors["registration_no"] = (
-                "Business registration number is required."
-            )
+            errors["registration_no"] = "Business registration number is required."
         elif not self.REGISTRATION_PATTERN.match(self._registration_no):
             errors["registration_no"] = (
-                "Registration number must be 6 to 20 letters, "
-                "digits or hyphens."
+                "Registration number must be 6 to 20 letters, digits or hyphens."
             )
         if not self._provider_email:
             errors["provider_email"] = "Contact email is required."
@@ -184,10 +179,7 @@ class ListingSubmission(Entity):
         if value is None or (isinstance(value, str) and not value.strip()):
             return f"'{field}' cannot be blank."
         if field == "names":
-            if (
-                not isinstance(value, dict)
-                or not str(value.get("en", "")).strip()
-            ):
+            if not isinstance(value, dict) or not str(value.get("en", "")).strip():
                 return "An English name is required."
         if field in self.NON_NEGATIVE_NUMBERS:
             if (
@@ -197,18 +189,12 @@ class ListingSubmission(Entity):
             ):
                 return f"'{field}' must be a number of 0 or more."
         if field in self.POSITIVE_WHOLE_NUMBERS:
-            if (
-                isinstance(value, bool)
-                or not isinstance(value, int)
-                or value < 1
-            ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 return f"'{field}' must be a whole number of 1 or more."
         return ""
 
     # -------------------------------------------------------------- decisions
-    def approve(
-        self, listing, staff_id: str, decided_on: Optional[date] = None
-    ):
+    def approve(self, listing, staff_id: str, decided_on: Optional[date] = None):
         """Apply the approved fields to the listing and mark this Approved.
 
         Calls listing.apply_changes(fields, staff, date), which updates only
@@ -220,13 +206,9 @@ class ListingSubmission(Entity):
         """
         self._require_pending()
         if listing is None:
-            raise SubmissionError(
-                "A listing is needed to approve a submission."
-            )
+            raise SubmissionError("A listing is needed to approve a submission.")
         if not staff_id:
-            raise SubmissionError(
-                "The deciding staff member must be recorded (S5)."
-            )
+            raise SubmissionError("The deciding staff member must be recorded (S5).")
         if not self.is_new_listing and str(_listing_id_of(listing)) != str(
             self._listing_id
         ):
@@ -257,13 +239,9 @@ class ListingSubmission(Entity):
         """Mark this submission Rejected; the listing is unchanged (3a)."""
         self._require_pending()
         if not staff_id:
-            raise SubmissionError(
-                "The deciding staff member must be recorded (S5)."
-            )
+            raise SubmissionError("The deciding staff member must be recorded (S5).")
         if not reason or not reason.strip():
-            raise ValueError(
-                "A reason is required when rejecting a submission."
-            )
+            raise ValueError("A reason is required when rejecting a submission.")
         self._status = SubmissionStatus.REJECTED
         self._decided_by = staff_id
         self._decided_on = decided_on or date.today()
@@ -288,9 +266,7 @@ class ListingSubmission(Entity):
             "submitted_on": self._submitted_on.isoformat(),
             "status": self._status.value,
             "decided_by": self._decided_by,
-            "decided_on": (
-                self._decided_on.isoformat() if self._decided_on else None
-            ),
+            "decided_on": (self._decided_on.isoformat() if self._decided_on else None),
             "rejection_reason": self._rejection_reason,
         }
 
@@ -320,6 +296,4 @@ def _listing_id_of(listing) -> Any:
 
     The main branch uses entity_id; the listing branch uses listing_id.
     """
-    return getattr(listing, "entity_id", None) or getattr(
-        listing, "listing_id", None
-    )
+    return getattr(listing, "entity_id", None) or getattr(listing, "listing_id", None)

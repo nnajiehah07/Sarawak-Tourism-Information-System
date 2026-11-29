@@ -1,4 +1,5 @@
 """Flask integration checks for the Scenario 2 browser workflow."""
+
 import pytest
 
 from app import create_app
@@ -26,10 +27,17 @@ def csrf(client):
 
 
 def request_booking(client, start="2026-12-15", end="2026-12-17"):
-    return client.post("/listing/1/book", data={
-        "csrf": csrf(client), "name": "Demo Tourist", "email": "demo@example.com",
-        "language": "en", "start": start, "end": end,
-    })
+    return client.post(
+        "/listing/1/book",
+        data={
+            "csrf": csrf(client),
+            "name": "Demo Tourist",
+            "email": "demo@example.com",
+            "language": "en",
+            "start": start,
+            "end": end,
+        },
+    )
 
 
 def test_full_scenario_2(app):
@@ -40,7 +48,10 @@ def test_full_scenario_2(app):
     assert client.get("/listing/1/book").status_code == 302
     assert sign_in(client).status_code == 302
     assert client.get("/listing/1/book").status_code == 200
-    assert b"end date must be after" in request_booking(client, "2026-12-17", "2026-12-15").data
+    assert (
+        b"end date must be after"
+        in request_booking(client, "2026-12-17", "2026-12-15").data
+    )
     unavailable = request_booking(client, "2026-12-12", "2026-12-14")
     assert b"dates are unavailable" in unavailable.data
     assert b"Kuching Riverside Hotel" in unavailable.data
@@ -53,17 +64,24 @@ def test_full_scenario_2(app):
     booking_id = summary.rsplit("/", 1)[-1]
     assert b"RM360.00" in client.get(summary).data
     assert app.test_client().get(summary).status_code == 404
-    for outcome, text in [("declined", b"Payment declined"),
-                          ("paid", b"Booking confirmed")]:
+    for outcome, text in [
+        ("declined", b"Payment declined"),
+        ("paid", b"Booking confirmed"),
+    ]:
         response = client.post(summary + "/pay", data={"csrf": csrf(client)})
         assert response.status_code == 302
         assert b"Simulated payment service" in client.get(response.location).data
         with client.session_transaction() as sess:
             ref = sess["booking_attempt"]["ref"]
-        response = client.post(response.location, data={"csrf": csrf(client),
-                               "outcome": outcome, "attempt_ref": ref}, follow_redirects=True)
+        response = client.post(
+            response.location,
+            data={"csrf": csrf(client), "outcome": outcome, "attempt_ref": ref},
+            follow_redirects=True,
+        )
         assert text in response.data
-    response = client.post(summary + "/replay", data={"csrf": csrf(client)}, follow_redirects=True)
+    response = client.post(
+        summary + "/replay", data={"csrf": csrf(client)}, follow_redirects=True
+    )
     assert b"Duplicate notification ignored" in response.data
     booking = ctx.data_store.load(Booking, booking_id)
     assert booking.status is BookingStatus.CONFIRMED
@@ -91,38 +109,51 @@ def test_payment_write_failure_can_be_replayed(app, monkeypatch):
     from app.infrastructure.reservation_record import ReservationRecord
 
     client = app.test_client()
-    ctx = app.extensions['tourism']
+    ctx = app.extensions["tourism"]
     sign_in(client)
-    client.get('/listing/1/book')
+    client.get("/listing/1/book")
     summary = request_booking(client).location
-    booking_id = summary.rsplit('/', 1)[-1]
-    target = client.post(summary + '/pay', data={'csrf': csrf(client)}).location
+    booking_id = summary.rsplit("/", 1)[-1]
+    target = client.post(summary + "/pay", data={"csrf": csrf(client)}).location
     with client.session_transaction() as sess:
-        ref = sess['booking_attempt']['ref']
+        ref = sess["booking_attempt"]["ref"]
     original = ctx.data_store._write
 
     def fail_booking(obj):
         if isinstance(obj, Booking):
-            raise sqlite3.OperationalError('injected write failure')
+            raise sqlite3.OperationalError("injected write failure")
         return original(obj)
 
-    monkeypatch.setattr(ctx.data_store, '_write', fail_booking)
-    result = client.post(target, data={'csrf': csrf(client), 'outcome': 'paid',
-                                       'attempt_ref': ref}, follow_redirects=True)
-    assert b'Payment outcome could not be completed' in result.data
-    assert b'Replay the last notification before starting another payment' in result.data
+    monkeypatch.setattr(ctx.data_store, "_write", fail_booking)
+    result = client.post(
+        target,
+        data={"csrf": csrf(client), "outcome": "paid", "attempt_ref": ref},
+        follow_redirects=True,
+    )
+    assert b"Payment outcome could not be completed" in result.data
+    assert (
+        b"Replay the last notification before starting another payment" in result.data
+    )
     booking = ctx.data_store.load(Booking, booking_id)
     assert booking.status is BookingStatus.AWAITING_PAYMENT
-    assert ctx.data_store.load(ReservationRecord, booking.hold_ref).status == 'Held'
+    assert ctx.data_store.load(ReservationRecord, booking.hold_ref).status == "Held"
     assert not ctx.data_store.find(Payment)
-    monkeypatch.setattr(ctx.data_store, '_write', original)
-    result = client.post(summary + '/pay', data={'csrf': csrf(client)}, follow_redirects=True)
-    assert b'Replay the last notification before starting another payment' in result.data
-    result = client.post(summary + '/replay', data={'csrf': csrf(client)}, follow_redirects=True)
-    assert b'Booking confirmed' in result.data
+    monkeypatch.setattr(ctx.data_store, "_write", original)
+    result = client.post(
+        summary + "/pay", data={"csrf": csrf(client)}, follow_redirects=True
+    )
+    assert (
+        b"Replay the last notification before starting another payment" in result.data
+    )
+    result = client.post(
+        summary + "/replay", data={"csrf": csrf(client)}, follow_redirects=True
+    )
+    assert b"Booking confirmed" in result.data
     assert len(ctx.data_store.find(Payment)) == len(ctx.email_gateway.outbox) == 1
-    result = client.post(summary + '/replay', data={'csrf': csrf(client)}, follow_redirects=True)
-    assert b'Duplicate notification ignored' in result.data
+    result = client.post(
+        summary + "/replay", data={"csrf": csrf(client)}, follow_redirects=True
+    )
+    assert b"Duplicate notification ignored" in result.data
     assert len(ctx.data_store.find(Payment)) == 1
 
 
@@ -142,7 +173,16 @@ def test_account_history_and_review_coexist(app):
         tourist_id = sess["tourist_id"]
     assert ctx.data_store.load(Tourist, tourist_id).bookings == [booking_id]
     assert ctx.data_store.load(Booking, booking_id).tourist_id == tourist_id
-    assert client.post("/listings/1/review", data={"stars": "5", "text": "The room was clean and the staff were very helpful."}).status_code == 302
+    assert (
+        client.post(
+            "/listings/1/review",
+            data={
+                "stars": "5",
+                "text": "The room was clean and the staff were very helpful.",
+            },
+        ).status_code
+        == 302
+    )
     assert ctx.data_store.load(Tourist, tourist_id).reviews
     assert ctx.data_store.load(Tourist, tourist_id).bookings == [booking_id]
     client.get("/tourist/sign-out")

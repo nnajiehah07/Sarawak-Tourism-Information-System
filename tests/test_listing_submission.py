@@ -63,16 +63,13 @@ def test_blank_and_badly_formatted_fields_are_reported_by_field():
 
 def test_submission_with_no_changes_is_invalid():
     assert (
-        "changes" in ListingSubmission(
-            "SSM-202401", "a@b.my", {}, listing_id="L1"
-        ).validate()
+        "changes"
+        in ListingSubmission("SSM-202401", "a@b.my", {}, listing_id="L1").validate()
     )
 
 
 def test_new_listing_needs_names_and_category():
-    errors = ListingSubmission(
-        "SSM-202401", "a@b.my", {"hours": "9am-5pm"}
-    ).validate()
+    errors = ListingSubmission("SSM-202401", "a@b.my", {"hours": "9am-5pm"}).validate()
     assert "names" in errors and "category" in errors
 
 
@@ -90,9 +87,7 @@ def test_units_must_be_a_positive_whole_number():
 def test_approve_calls_apply_changes_with_only_the_changed_fields():
     listing, sub = FakeListing(), update(hours="7am-3pm")
     sub.approve(listing, "staff-01", date(2026, 11, 26))
-    assert listing.calls == [
-        ({"hours": "7am-3pm"}, "staff-01", date(2026, 11, 26))
-    ]
+    assert listing.calls == [({"hours": "7am-3pm"}, "staff-01", date(2026, 11, 26))]
     assert sub.status is SubmissionStatus.APPROVED
     assert (sub.decided_by, sub.decided_on) == ("staff-01", date(2026, 11, 26))
 
@@ -156,9 +151,7 @@ def test_listing_ids_of_different_types_still_match():
 # ---------------------------------------------------------------- rejection
 def test_reject_records_reason_and_does_not_touch_the_listing():
     sub = update()
-    sub.reject(
-        "staff-01", "  Photo does not match the business  ", date(2026, 11, 26)
-    )
+    sub.reject("staff-01", "  Photo does not match the business  ", date(2026, 11, 26))
     assert sub.status is SubmissionStatus.REJECTED
     assert sub.rejection_reason == "Photo does not match the business"
 
@@ -190,10 +183,7 @@ def test_saved_and_loaded_through_data_store(store):
     store.save(sub)
     loaded = store.load(ListingSubmission, sub.entity_id)
     assert loaded.to_dict() == sub.to_dict()
-    assert (
-        loaded.status is SubmissionStatus.APPROVED
-        and loaded.provider_id == "P1"
-    )
+    assert loaded.status is SubmissionStatus.APPROVED and loaded.provider_id == "P1"
 
 
 def test_pending_submissions_can_be_found(store):

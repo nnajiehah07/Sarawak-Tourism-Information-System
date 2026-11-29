@@ -1,4 +1,5 @@
 """Periodic cleanup for the single-process demonstration application."""
+
 import logging
 from threading import Event, Thread
 

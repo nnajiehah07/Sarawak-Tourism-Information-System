@@ -23,15 +23,20 @@ from app.domain.staff_member import StaffFunction
 # Listing attribute each one maps to.
 EDITABLE_FIELDS: Dict[ListingCategory, Dict[str, str]] = {
     ListingCategory.DINING: {"opening_hours": "hours", "cuisine": "cuisine"},
-    ListingCategory.ATTRACTION: {"opening_hours": "opening_hours",
-                                 "advisories": "advisories"},
+    ListingCategory.ATTRACTION: {
+        "opening_hours": "opening_hours",
+        "advisories": "advisories",
+    },
     ListingCategory.TRANSPORT: {"fare": "fare"},
     ListingCategory.ACCOMMODATION: {"units": "units"},
 }
 FORM_FIELDS = ("opening_hours", "cuisine", "advisories", "fare", "units")
 FIELD_LABELS = {
-    "opening_hours": "Opening hours", "cuisine": "Cuisine",
-    "advisories": "Advisory", "fare": "Fare (RM)", "units": "Units",
+    "opening_hours": "Opening hours",
+    "cuisine": "Cuisine",
+    "advisories": "Advisory",
+    "fare": "Fare (RM)",
+    "units": "Units",
 }
 
 
@@ -58,9 +63,13 @@ class ListingManager:
         self._listings = listing_store
 
     # ---------------------------------------------------------- submission
-    def submit(self, registration_no: str, email: str, listing_id: str,
-               raw_values: Dict[str, str]
-               ) -> Tuple[Optional[ListingSubmission], Dict[str, str]]:
+    def submit(
+        self,
+        registration_no: str,
+        email: str,
+        listing_id: str,
+        raw_values: Dict[str, str],
+    ) -> Tuple[Optional[ListingSubmission], Dict[str, str]]:
         """Check the form and, if valid, save a Pending submission.
 
         Returns (submission, {}) on success or (None, errors) where errors
@@ -75,28 +84,33 @@ class ListingManager:
         else:
             changes = self._changed_fields(listing, raw_values, errors)
             if not changes and not errors:
-                errors["changes"] = ("Enter at least one new value that is "
-                                     "different from the current details.")
+                errors["changes"] = (
+                    "Enter at least one new value that is "
+                    "different from the current details."
+                )
         submission = ListingSubmission(
-            registration_no, email, changes,
-            listing_id=str(listing_id) if listing else "?")
+            registration_no,
+            email,
+            changes,
+            listing_id=str(listing_id) if listing else "?",
+        )
         for field, message in submission.validate().items():
             if field == "changes":
-                continue            # already reported above, more precisely
+                continue  # already reported above, more precisely
             errors[self._form_name(listing, field)] = message
         if errors:
             return None, errors
 
-        provider = self._identify_provider(submission.registration_no,
-                                           submission.provider_email)
+        provider = self._identify_provider(
+            submission.registration_no, submission.provider_email
+        )
         submission.link_provider(provider.entity_id)
         provider.add_submission(submission.entity_id)
         provider.add_listing(submission.listing_id)
         self._store.save_together([provider, submission])
         return submission, {}
 
-    def get_submission(self, submission_id: str
-                       ) -> Optional[ListingSubmission]:
+    def get_submission(self, submission_id: str) -> Optional[ListingSubmission]:
         return self._store.load(ListingSubmission, submission_id)
 
     def pending_submissions(self) -> List[ListingSubmission]:
@@ -104,11 +118,9 @@ class ListingManager:
         found = self._store.find(ListingSubmission, lambda s: s.is_pending())
         return sorted(found, key=lambda s: (s.submitted_on, s.entity_id))
 
-    def decided_submissions(self, limit: int = 10
-                            ) -> List[ListingSubmission]:
+    def decided_submissions(self, limit: int = 10) -> List[ListingSubmission]:
         """Most recently decided submissions."""
-        found = self._store.find(ListingSubmission,
-                                 lambda s: not s.is_pending())
+        found = self._store.find(ListingSubmission, lambda s: not s.is_pending())
         found.sort(key=lambda s: s.decided_on or date.min, reverse=True)
         return found[:limit]
 
@@ -119,10 +131,10 @@ class ListingManager:
         submission = self._load_pending(submission_id)
         listing = self._find_listing(submission.listing_id)
         if listing is None:
-            raise LookupError("The listing for this submission no longer "
-                              "exists or is not published.")
-        before = {f: getattr(listing, f, None)
-                  for f in submission.changed_fields}
+            raise LookupError(
+                "The listing for this submission no longer exists or is not published."
+            )
+        before = {f: getattr(listing, f, None) for f in submission.changed_fields}
         submission.approve(listing, staff.entity_id, date.today())
         provider = self._store.load(ServiceProvider, submission.provider_id)
         to_save = [submission]
@@ -130,35 +142,50 @@ class ListingManager:
             provider.mark_verified()
             to_save.append(provider)
         self._store.save_together(to_save)
-        self._audit.record(staff.entity_id, "Approved submission",
-                           self._target(listing), before,
-                           submission.changed_fields)
-        self._notify(submission, "approved",
-                     f"Your update to {self._name(listing)} has been "
-                     "approved and is now shown to tourists.")
+        self._audit.record(
+            staff.entity_id,
+            "Approved submission",
+            self._target(listing),
+            before,
+            submission.changed_fields,
+        )
+        self._notify(
+            submission,
+            "approved",
+            f"Your update to {self._name(listing)} has been "
+            "approved and is now shown to tourists.",
+        )
         return submission
 
-    def reject(self, submission_id: str, staff,
-               reason: str) -> ListingSubmission:
+    def reject(self, submission_id: str, staff, reason: str) -> ListingSubmission:
         """Reject a submission with a reason; the listing is unchanged (3a)."""
         self._require_permission(staff)
         submission = self._load_pending(submission_id)
         submission.reject(staff.entity_id, reason, date.today())
         self._store.save(submission)
         listing = self._find_listing(submission.listing_id)
-        self._audit.record(staff.entity_id, "Rejected submission",
-                           self._target(listing, submission.listing_id),
-                           {}, {"reason": submission.rejection_reason})
-        self._notify(submission, "rejected",
-                     "Your update was not approved. Reason: "
-                     f"{submission.rejection_reason}")
+        self._audit.record(
+            staff.entity_id,
+            "Rejected submission",
+            self._target(listing, submission.listing_id),
+            {},
+            {"reason": submission.rejection_reason},
+        )
+        self._notify(
+            submission,
+            "rejected",
+            f"Your update was not approved. Reason: {submission.rejection_reason}",
+        )
         return submission
 
     # ------------------------------------------------------------- helpers
     def editable_listings(self) -> list:
         """Published listings a provider can choose on the form."""
-        return [listing for listing in self._catalogue_listings()
-                if listing.category in EDITABLE_FIELDS]
+        return [
+            listing
+            for listing in self._catalogue_listings()
+            if listing.category in EDITABLE_FIELDS
+        ]
 
     def listing_name(self, listing_id) -> str:
         listing = self._find_listing(listing_id)
@@ -168,18 +195,20 @@ class ListingManager:
         listing = self._find_listing(listing_id)
         return getattr(listing, field, None) if listing else None
 
-    def _changed_fields(self, listing, raw_values: Dict[str, str],
-                        errors: Dict[str, str]) -> Dict[str, object]:
+    def _changed_fields(
+        self, listing, raw_values: Dict[str, str], errors: Dict[str, str]
+    ) -> Dict[str, object]:
         allowed = EDITABLE_FIELDS.get(listing.category, {})
         changes: Dict[str, object] = {}
         for form_field in FORM_FIELDS:
             raw = (raw_values.get(form_field) or "").strip()
             if not raw:
-                continue                    # blank means "keep as it is"
+                continue  # blank means "keep as it is"
             if form_field not in allowed:
                 errors[form_field] = (
                     f"{FIELD_LABELS[form_field]} does not apply to "
-                    f"{listing.category.value} listings.")
+                    f"{listing.category.value} listings."
+                )
                 continue
             value = self._parse(form_field, raw, errors)
             if form_field in errors:
@@ -204,11 +233,11 @@ class ListingManager:
             return int(raw)
         return raw
 
-    def _identify_provider(self, registration_no: str,
-                           email: str) -> ServiceProvider:
+    def _identify_provider(self, registration_no: str, email: str) -> ServiceProvider:
         """Find the provider by registration number or record a new one."""
         found = self._store.find(
-            ServiceProvider, lambda p: p.has_registration_no(registration_no))
+            ServiceProvider, lambda p: p.has_registration_no(registration_no)
+        )
         if found:
             provider = found[0]
             provider.update_contact_email(email)
@@ -216,11 +245,11 @@ class ListingManager:
         return ServiceProvider(registration_no, email)
 
     def _require_permission(self, staff) -> None:
-        if staff is None or not staff.is_allowed(
-                StaffFunction.APPROVE_SUBMISSIONS):
+        if staff is None or not staff.is_allowed(StaffFunction.APPROVE_SUBMISSIONS):
             role = getattr(getattr(staff, "role", None), "value", "unknown")
             raise PermissionError(
-                f"The {role} role is not allowed to approve submissions.")
+                f"The {role} role is not allowed to approve submissions."
+            )
 
     def _load_pending(self, submission_id: str) -> ListingSubmission:
         submission = self.get_submission(submission_id)
@@ -228,10 +257,10 @@ class ListingManager:
             raise LookupError(f"Submission {submission_id} was not found.")
         return submission
 
-    def _notify(self, submission: ListingSubmission, outcome: str,
-                body: str) -> None:
-        self._email.send(submission.provider_email, "en",
-                         f"Your listing update was {outcome}", body)
+    def _notify(self, submission: ListingSubmission, outcome: str, body: str) -> None:
+        self._email.send(
+            submission.provider_email, "en", f"Your listing update was {outcome}", body
+        )
 
     def _catalogue_listings(self) -> list:
         listings = []
@@ -255,7 +284,8 @@ class ListingManager:
         """Map a Listing attribute back to its form field for messages."""
         if listing is not None:
             for form_field, attribute in EDITABLE_FIELDS.get(
-                    listing.category, {}).items():
+                listing.category, {}
+            ).items():
                 if attribute == field:
                     return form_field
         return field

@@ -41,17 +41,21 @@ class StaffFunction(Enum):
 # technical work and creates staff accounts (SP5, DA5), so it cannot approve
 # submissions or moderate reviews.
 PERMISSIONS: Dict[StaffRole, FrozenSet[StaffFunction]] = {
-    StaffRole.MANAGEMENT_TEAM: frozenset({
-        StaffFunction.APPROVE_SUBMISSIONS,
-        StaffFunction.MODERATE_REVIEWS,
-        StaffFunction.MANAGE_LISTINGS,
-        StaffFunction.VIEW_REPORTS,
-        StaffFunction.VIEW_AUDIT_LOG,
-    }),
-    StaffRole.SYSTEM_ADMINISTRATOR: frozenset({
-        StaffFunction.MANAGE_STAFF_ACCOUNTS,
-        StaffFunction.VIEW_AUDIT_LOG,
-    }),
+    StaffRole.MANAGEMENT_TEAM: frozenset(
+        {
+            StaffFunction.APPROVE_SUBMISSIONS,
+            StaffFunction.MODERATE_REVIEWS,
+            StaffFunction.MANAGE_LISTINGS,
+            StaffFunction.VIEW_REPORTS,
+            StaffFunction.VIEW_AUDIT_LOG,
+        }
+    ),
+    StaffRole.SYSTEM_ADMINISTRATOR: frozenset(
+        {
+            StaffFunction.MANAGE_STAFF_ACCOUNTS,
+            StaffFunction.VIEW_AUDIT_LOG,
+        }
+    ),
 }
 
 
@@ -73,11 +77,19 @@ class StaffMember(UserAccount):
     LOCK_DURATION = timedelta(minutes=15)
     HASH_ITERATIONS = 100_000
 
-    def __init__(self, user_id: str, name: str, email: str, role: StaffRole,
-                 password_hash: str = "", code_hash: str = "",
-                 salt: str = "", failed_attempts: int = 0,
-                 locked_until: Optional[datetime] = None,
-                 preferred_language: str = "en"):
+    def __init__(
+        self,
+        user_id: str,
+        name: str,
+        email: str,
+        role: StaffRole,
+        password_hash: str = "",
+        code_hash: str = "",
+        salt: str = "",
+        failed_attempts: int = 0,
+        locked_until: Optional[datetime] = None,
+        preferred_language: str = "en",
+    ):
         super().__init__(user_id, name, email, preferred_language)
         self._role = role
         self._password_hash = password_hash
@@ -87,8 +99,15 @@ class StaffMember(UserAccount):
         self._locked_until = locked_until
 
     @classmethod
-    def create(cls, user_id: str, name: str, email: str, role: StaffRole,
-               password: str, second_factor_code: str) -> "StaffMember":
+    def create(
+        cls,
+        user_id: str,
+        name: str,
+        email: str,
+        role: StaffRole,
+        password: str,
+        second_factor_code: str,
+    ) -> "StaffMember":
         """Make a new staff account (done by the System Administrator)."""
         staff = cls(user_id, name, email, role)
         staff.set_credentials(password, second_factor_code)
@@ -126,8 +145,9 @@ class StaffMember(UserAccount):
         now = now or datetime.now()
         return self._locked_until is not None and now < self._locked_until
 
-    def check_credentials(self, password: str, code: str,
-                          now: Optional[datetime] = None) -> bool:
+    def check_credentials(
+        self, password: str, code: str, now: Optional[datetime] = None
+    ) -> bool:
         """Check the password and second factor, applying the lockout (S2).
 
         A locked account is refused even with the right details. After the
@@ -137,13 +157,13 @@ class StaffMember(UserAccount):
         now = now or datetime.now()
         if self.is_locked(now):
             return False
-        if self._locked_until is not None:      # an old lock has expired
+        if self._locked_until is not None:  # an old lock has expired
             self._locked_until = None
             self._failed_attempts = 0
-        password_ok = hmac.compare_digest(self._hash(password or ""),
-                                          self._password_hash)
-        code_ok = hmac.compare_digest(self._hash((code or "").strip()),
-                                      self._code_hash)
+        password_ok = hmac.compare_digest(
+            self._hash(password or ""), self._password_hash
+        )
+        code_ok = hmac.compare_digest(self._hash((code or "").strip()), self._code_hash)
         if password_ok and code_ok:
             self._failed_attempts = 0
             return True
@@ -161,22 +181,25 @@ class StaffMember(UserAccount):
         return self._locked_until
 
     def _hash(self, secret: str) -> str:
-        return hashlib.pbkdf2_hmac("sha256", secret.encode(),
-                                   self._salt.encode(),
-                                   self.HASH_ITERATIONS).hex()
+        return hashlib.pbkdf2_hmac(
+            "sha256", secret.encode(), self._salt.encode(), self.HASH_ITERATIONS
+        ).hex()
 
     # ----------------------------------------------------------- persistence
     def to_dict(self) -> dict:
         data = super().to_dict()
-        data.update({
-            "role": self._role.value,
-            "password_hash": self._password_hash,
-            "code_hash": self._code_hash,
-            "salt": self._salt,
-            "failed_attempts": self._failed_attempts,
-            "locked_until": (self._locked_until.isoformat()
-                             if self._locked_until else None),
-        })
+        data.update(
+            {
+                "role": self._role.value,
+                "password_hash": self._password_hash,
+                "code_hash": self._code_hash,
+                "salt": self._salt,
+                "failed_attempts": self._failed_attempts,
+                "locked_until": (
+                    self._locked_until.isoformat() if self._locked_until else None
+                ),
+            }
+        )
         return data
 
     @classmethod

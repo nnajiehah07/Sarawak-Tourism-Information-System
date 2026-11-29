@@ -1,10 +1,20 @@
 """Scenario 2 presentation controllers. All money and identity are simulated."""
+
 from datetime import date
 from secrets import compare_digest, token_urlsafe
 from uuid import uuid4
 
-from flask import (Blueprint, abort, current_app, flash, redirect, render_template,
-                   request, session, url_for)
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 
 from app.domain.booking import Booking, BookingStatus
 from app.domain.tourist import Tourist
@@ -40,7 +50,9 @@ def _tourist():
 
 def _sign_in():
     # GET return destination is an application-local URL.
-    return redirect(url_for("reviews.tourist_sign_in", next=request.full_path.rstrip("?")))
+    return redirect(
+        url_for("reviews.tourist_sign_in", next=request.full_path.rstrip("?"))
+    )
 
 
 def _owned(booking_id):
@@ -71,13 +83,20 @@ def book(listing_id):
         language = values.get("language", "en")
         if not name or len(name) > 100 or ":" in name:
             errors.append("Enter a name of 1–100 characters without colons.")
-        if (len(email) > 254 or email.count("@") != 1 or any(c.isspace() for c in email)
-                or not all(email.split("@")) or "." not in email.split("@")[-1]):
+        if (
+            len(email) > 254
+            or email.count("@") != 1
+            or any(c.isspace() for c in email)
+            or not all(email.split("@"))
+            or "." not in email.split("@")[-1]
+        ):
             errors.append("Enter a valid email address.")
         if language not in ("en", "ms", "zh"):
             errors.append("Choose a supported language.")
         try:
-            start, end = (date.fromisoformat(values.get(k, "")) for k in ("start", "end"))
+            start, end = (
+                date.fromisoformat(values.get(k, "")) for k in ("start", "end")
+            )
             if end <= start:
                 raise ValueError
         except ValueError:
@@ -85,23 +104,39 @@ def book(listing_id):
         if not errors:
             try:
                 result = ctx.booking_manager.request_booking(
-                    tourist, listing, (start, end), receipt_language=language)
+                    tourist, listing, (start, end), receipt_language=language
+                )
                 if result["available"]:
-                    return redirect(url_for("booking.summary", booking_id=result["booking"].entity_id))
+                    return redirect(
+                        url_for(
+                            "booking.summary", booking_id=result["booking"].entity_id
+                        )
+                    )
                 alternatives = result["alternatives"]
-                errors.append("Selected dates are unavailable. Change the dates or choose another listing.")
+                errors.append(
+                    "Selected dates are unavailable. Change the dates or choose another listing."
+                )
             except ValueError as error:
                 errors.append(str(error))
-    return render_template("booking_form.html", listing=listing, values=values,
-                           errors=errors, alternatives=alternatives, csrf=_token()), 400 if errors else 200
+    return render_template(
+        "booking_form.html",
+        listing=listing,
+        values=values,
+        errors=errors,
+        alternatives=alternatives,
+        csrf=_token(),
+    ), 400 if errors else 200
 
 
 def _pending_notification(booking):
     attempt = session.get("booking_attempt", {})
     payload = attempt.get("payload")
-    return (booking.status is BookingStatus.AWAITING_PAYMENT
-            and attempt.get("booking") == booking.entity_id and payload is not None
-            and not any(p.gateway_ref == payload["gateway_ref"] for p in booking.payments))
+    return (
+        booking.status is BookingStatus.AWAITING_PAYMENT
+        and attempt.get("booking") == booking.entity_id
+        and payload is not None
+        and not any(p.gateway_ref == payload["gateway_ref"] for p in booking.payments)
+    )
 
 
 @booking_bp.get("/tourist/bookings")
@@ -113,16 +148,23 @@ def history():
     # Booking ownership is authoritative even if an account snapshot is stale.
     bookings = ctx.data_store.find(Booking, lambda b: b.tourist_id == tourist.entity_id)
     bookings.sort(key=lambda b: b.status_history[0]["timestamp"], reverse=True)
-    return render_template("booking_history.html", bookings=bookings,
-                           catalogue=ctx.catalogue)
+    return render_template(
+        "booking_history.html", bookings=bookings, catalogue=ctx.catalogue
+    )
 
 
 @booking_bp.get("/booking/<booking_id>")
 def summary(booking_id):
     booking = _owned(booking_id)
     listing = _context().catalogue.get_listing(booking.listing_id)
-    return render_template("booking_summary.html", booking=booking, details=booking.to_dict(),
-                           listing=listing, csrf=_token(), pending_notification=_pending_notification(booking))
+    return render_template(
+        "booking_summary.html",
+        booking=booking,
+        details=booking.to_dict(),
+        listing=listing,
+        csrf=_token(),
+        pending_notification=_pending_notification(booking),
+    )
 
 
 @booking_bp.post("/booking/<booking_id>/pay")
@@ -158,8 +200,12 @@ def simulated_payment(booking_id):
         if payload is None:
             if booking.status is not BookingStatus.AWAITING_PAYMENT:
                 abort(409)
-            payload = dict(booking=booking_id, gateway_ref=attempt["ref"],
-                           outcome=outcome, amount=str(booking.amount_due()))
+            payload = dict(
+                booking=booking_id,
+                gateway_ref=attempt["ref"],
+                outcome=outcome,
+                amount=str(booking.amount_due()),
+            )
             payload["signature"] = ctx.payment_gateway.sign(payload)
             attempt["payload"] = payload
             session["booking_attempt"] = attempt
@@ -167,16 +213,24 @@ def simulated_payment(booking_id):
             abort(409, "This attempt already has a final outcome")
         try:
             result = ctx.payment_manager.receive_outcome(payload)
-            flash({"confirmed": "Payment simulated successfully. Booking confirmed.",
-                   "declined": "Payment declined. You may retry before the hold expires.",
-                   "duplicate": "Duplicate notification ignored."}[result])
+            flash(
+                {
+                    "confirmed": "Payment simulated successfully. Booking confirmed.",
+                    "declined": "Payment declined. You may retry before the hold expires.",
+                    "duplicate": "Duplicate notification ignored.",
+                }[result]
+            )
         except (ValueError, RuntimeError) as error:
             flash(str(error))
         return redirect(url_for("booking.summary", booking_id=booking_id))
     if booking.status is not BookingStatus.AWAITING_PAYMENT or attempt.get("payload"):
         return redirect(url_for("booking.summary", booking_id=booking_id))
-    return render_template("simulated_payment.html", booking=booking,
-                           attempt_ref=attempt["ref"], csrf=_token())
+    return render_template(
+        "simulated_payment.html",
+        booking=booking,
+        attempt_ref=attempt["ref"],
+        csrf=_token(),
+    )
 
 
 @booking_bp.post("/booking/<booking_id>/replay")
@@ -187,9 +241,13 @@ def replay(booking_id):
         abort(409)
     try:
         result = _context().payment_manager.receive_outcome(attempt["payload"])
-        flash({"duplicate": "Duplicate notification ignored.",
-               "confirmed": "Payment simulated successfully. Booking confirmed.",
-               "declined": "Payment declined. You may retry before the hold expires."}[result])
+        flash(
+            {
+                "duplicate": "Duplicate notification ignored.",
+                "confirmed": "Payment simulated successfully. Booking confirmed.",
+                "declined": "Payment declined. You may retry before the hold expires.",
+            }[result]
+        )
     except (ValueError, RuntimeError) as error:
         flash(str(error))
     return redirect(url_for("booking.summary", booking_id=booking_id))

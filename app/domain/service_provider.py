@@ -21,10 +21,15 @@ class ServiceProvider(Entity):
     - knows whether it has been verified by staff.
     """
 
-    def __init__(self, registration_no: str, contact_email: str,
-                 provider_id: Optional[str] = None, is_verified: bool = False,
-                 listing_ids: Optional[List[str]] = None,
-                 submission_ids: Optional[List[str]] = None):
+    def __init__(
+        self,
+        registration_no: str,
+        contact_email: str,
+        provider_id: Optional[str] = None,
+        is_verified: bool = False,
+        listing_ids: Optional[List[str]] = None,
+        submission_ids: Optional[List[str]] = None,
+    ):
         self._provider_id = provider_id or "P-" + uuid.uuid4().hex[:8]
         self._registration_no = registration_no.strip().upper()
         self._contact_email = contact_email.strip()

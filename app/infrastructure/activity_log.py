@@ -18,9 +18,13 @@ from app.domain.entity import Entity
 class ActivityEvent(Entity):
     """One anonymous search or view."""
 
-    def __init__(self, kind: str, category: str,
-                 occurred_at: Optional[datetime] = None,
-                 event_id: Optional[str] = None):
+    def __init__(
+        self,
+        kind: str,
+        category: str,
+        occurred_at: Optional[datetime] = None,
+        event_id: Optional[str] = None,
+    ):
         self._event_id = event_id or "E-" + uuid.uuid4().hex[:10]
         self._kind = kind
         self._category = category
@@ -52,9 +56,12 @@ class ActivityEvent(Entity):
 
     @classmethod
     def from_dict(cls, data: dict) -> "ActivityEvent":
-        return cls(data["kind"], data["category"],
-                   datetime.fromisoformat(data["occurred_at"]),
-                   data["event_id"])
+        return cls(
+            data["kind"],
+            data["category"],
+            datetime.fromisoformat(data["occurred_at"]),
+            data["event_id"],
+        )
 
 
 class ActivityLog:
@@ -71,13 +78,12 @@ class ActivityLog:
         """Record that a listing's page was viewed."""
         self._record("view", category)
 
-    def counts(self, kind: str, since: Optional[datetime] = None
-               ) -> Dict[str, int]:
+    def counts(self, kind: str, since: Optional[datetime] = None) -> Dict[str, int]:
         """Count events of one kind per category, optionally since a time."""
         events = self._store.find(
             ActivityEvent,
-            lambda e: e.kind == kind
-            and (since is None or e.occurred_at >= since))
+            lambda e: e.kind == kind and (since is None or e.occurred_at >= since),
+        )
         return dict(Counter(e.category for e in events))
 
     def _record(self, kind: str, category) -> None:

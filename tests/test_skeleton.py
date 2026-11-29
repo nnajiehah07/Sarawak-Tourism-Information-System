@@ -1,11 +1,14 @@
 """Tests for the skeleton: DataStore, simulated gateways and the web app."""
+
 import pytest
 
 from app import create_app
 from app.domain.user_account import UserAccount
 from app.infrastructure.data_store import DataStore
 from app.infrastructure.gateways import (
-    SimulatedIdentityGateway, SimulatedPaymentGateway, SimulatedReservationGateway,
+    SimulatedIdentityGateway,
+    SimulatedPaymentGateway,
+    SimulatedReservationGateway,
 )
 
 
@@ -14,7 +17,9 @@ class Person(UserAccount):
 
     @classmethod
     def from_dict(cls, data):
-        return cls(data["user_id"], data["name"], data["email"], data["preferred_language"])
+        return cls(
+            data["user_id"], data["name"], data["email"], data["preferred_language"]
+        )
 
 
 @pytest.fixture
@@ -47,7 +52,12 @@ def test_save_together_is_all_or_nothing(store):
             raise RuntimeError("cannot save")
 
     with pytest.raises(RuntimeError):
-        store.save_together([Person("u1", "Aisha", "a@example.com"), Broken("u2", "Ben", "b@example.com")])
+        store.save_together(
+            [
+                Person("u1", "Aisha", "a@example.com"),
+                Broken("u2", "Ben", "b@example.com"),
+            ]
+        )
     assert store.find(Person) == []
 
 
@@ -70,7 +80,10 @@ def test_reservation_hold_and_confirm():
 
 
 def test_identity_gateway():
-    assert SimulatedIdentityGateway().authenticate("Aisha:a@example.com")["email"] == "a@example.com"
+    assert (
+        SimulatedIdentityGateway().authenticate("Aisha:a@example.com")["email"]
+        == "a@example.com"
+    )
 
 
 def test_home_page_loads(tmp_path, monkeypatch):

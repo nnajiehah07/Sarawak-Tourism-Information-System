@@ -1,4 +1,5 @@
 """Persistent state of a simulated provider reservation (not a real reservation)."""
+
 from dataclasses import asdict, dataclass
 from datetime import datetime
 

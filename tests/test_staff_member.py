@@ -1,4 +1,5 @@
 """Tests for StaffMember: role permissions (S3) and sign-in lockout (S2)."""
+
 from datetime import datetime, timedelta
 
 import pytest
@@ -10,15 +11,25 @@ NOW = datetime(2026, 11, 26, 9, 0)
 
 
 def manager():
-    return StaffMember.create("S1", "Aisyah", "aisyah@stis.my",
-                              StaffRole.MANAGEMENT_TEAM,
-                              "Kuching2026", "123456")
+    return StaffMember.create(
+        "S1",
+        "Aisyah",
+        "aisyah@stis.my",
+        StaffRole.MANAGEMENT_TEAM,
+        "Kuching2026",
+        "123456",
+    )
 
 
 def admin():
-    return StaffMember.create("S2", "Daniel", "daniel@stis.my",
-                              StaffRole.SYSTEM_ADMINISTRATOR,
-                              "Admin2026!", "654321")
+    return StaffMember.create(
+        "S2",
+        "Daniel",
+        "daniel@stis.my",
+        StaffRole.SYSTEM_ADMINISTRATOR,
+        "Admin2026!",
+        "654321",
+    )
 
 
 @pytest.fixture
@@ -90,15 +101,19 @@ def test_success_resets_failed_attempts():
     assert staff.failed_attempts == 0
 
 
-@pytest.mark.parametrize("password, code", [
-    ("short", "123456"),
-    ("LongEnough1", "12345"),
-    ("LongEnough1", "abcdef"),
-])
+@pytest.mark.parametrize(
+    "password, code",
+    [
+        ("short", "123456"),
+        ("LongEnough1", "12345"),
+        ("LongEnough1", "abcdef"),
+    ],
+)
 def test_weak_credentials_are_rejected(password, code):
     with pytest.raises(ValueError):
-        StaffMember.create("S3", "Lee", "lee@stis.my",
-                           StaffRole.MANAGEMENT_TEAM, password, code)
+        StaffMember.create(
+            "S3", "Lee", "lee@stis.my", StaffRole.MANAGEMENT_TEAM, password, code
+        )
 
 
 def test_password_is_not_stored_in_plain_text():

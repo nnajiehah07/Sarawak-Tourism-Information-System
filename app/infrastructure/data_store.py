@@ -1,4 +1,5 @@
 """DataStore: the only class that talks to the database (DA9, SP3)."""
+
 import json
 import sqlite3
 from threading import RLock
@@ -44,7 +45,9 @@ class DataStore:
             ).fetchone()
         return cls.from_dict(json.loads(row[0])) if row else None
 
-    def find(self, cls: Type[Entity], predicate: Optional[Callable[[Entity], bool]] = None) -> List[Entity]:
+    def find(
+        self, cls: Type[Entity], predicate: Optional[Callable[[Entity], bool]] = None
+    ) -> List[Entity]:
         """Return all objects of a class, optionally keeping those where predicate(obj) is True."""
         with self._lock:
             rows = self._conn.execute(
@@ -57,7 +60,8 @@ class DataStore:
         """Remove one object (used for personal data deletion, S6)."""
         with self._lock, self._conn:
             self._conn.execute(
-                "DELETE FROM objects WHERE type = ? AND id = ?", (cls.__name__, entity_id)
+                "DELETE FROM objects WHERE type = ? AND id = ?",
+                (cls.__name__, entity_id),
             )
 
     def close(self) -> None:

@@ -1,4 +1,5 @@
 """Base class for every object that DataStore can save and load."""
+
 from abc import ABC, abstractmethod
 
 

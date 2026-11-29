@@ -4,6 +4,7 @@ Follows Section 5.1 of the report. Each owner adds their own lines where the
 TODO comments are. Only this class creates managers and gateways; portals
 receive them already built (Dependency Injection).
 """
+
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -13,15 +14,21 @@ from app.infrastructure.activity_log import ActivityLog
 from app.infrastructure.audit_log import AuditLog
 from app.infrastructure.data_store import DataStore
 from app.infrastructure.gateways import (
-    EmailGateway, IdentityGateway, PaymentGateway, ReservationGateway,
-    SimulatedEmailGateway, SimulatedIdentityGateway,
-    SimulatedPaymentGateway, SimulatedReservationGateway,
+    EmailGateway,
+    IdentityGateway,
+    PaymentGateway,
+    ReservationGateway,
+    SimulatedEmailGateway,
+    SimulatedIdentityGateway,
+    SimulatedPaymentGateway,
+    SimulatedReservationGateway,
 )
 
 
 @dataclass
 class AppContext:
     """Everything the web layer needs. Owners add their objects as new fields."""
+
     config: AppConfig
     data_store: DataStore
     payment_gateway: PaymentGateway
@@ -29,14 +36,14 @@ class AppContext:
     email_gateway: EmailGateway
     identity_gateway: IdentityGateway
     # Added by owners (Stage 3-5):
-    audit_log: Optional[object] = None          # Chang Yee
-    activity_log: Optional[object] = None       # Chang Yee
-    catalogue: Optional[object] = None          # Nicholina
-    listing_manager: Optional[object] = None    # Chang Yee
-    review_manager: Optional[object] = None     # Muzamil
-    booking_manager: Optional[object] = None    # Ji Yan
-    payment_manager: Optional[object] = None    # Ji Yan
-    report_generator: Optional[object] = None   # Chang Yee
+    audit_log: Optional[object] = None  # Chang Yee
+    activity_log: Optional[object] = None  # Chang Yee
+    catalogue: Optional[object] = None  # Nicholina
+    listing_manager: Optional[object] = None  # Chang Yee
+    review_manager: Optional[object] = None  # Muzamil
+    booking_manager: Optional[object] = None  # Ji Yan
+    payment_manager: Optional[object] = None  # Ji Yan
+    report_generator: Optional[object] = None  # Chang Yee
     extras: dict = field(default_factory=dict)  # spare slot for anything else
 
 
@@ -44,17 +51,17 @@ class SystemBootstrapper:
     """Composition root of the system."""
 
     def __init__(self, config: Optional[AppConfig] = None):
-        self._config = config or load_config()          # Stage 1: configuration
+        self._config = config or load_config()  # Stage 1: configuration
 
     def start(self) -> AppContext:
         """Build all objects and return the context used by the portals."""
-        ctx = self.build_infrastructure()               # Stage 2
-        self.build_logging(ctx)                         # Stage 3
-        self.build_catalogue(ctx)                       # Stage 4
-        self.build_services(ctx)                        # Stage 5
-        self.seed_demo_data(ctx)                        # Stage 6
-        self.restore_reservations(ctx)                 # Stage 7
-        self.register_timers(ctx)                      # Stage 8
+        ctx = self.build_infrastructure()  # Stage 2
+        self.build_logging(ctx)  # Stage 3
+        self.build_catalogue(ctx)  # Stage 4
+        self.build_services(ctx)  # Stage 5
+        self.seed_demo_data(ctx)  # Stage 6
+        self.restore_reservations(ctx)  # Stage 7
+        self.register_timers(ctx)  # Stage 8
         return ctx
 
     def build_infrastructure(self) -> AppContext:
@@ -64,8 +71,11 @@ class SystemBootstrapper:
             config=self._config,
             data_store=store,
             payment_gateway=SimulatedPaymentGateway(self._config.payment_secret),
-            reservation_gateway=SimulatedReservationGateway(default_price=360.0, data_store=store,
-                                                           hold_minutes=self._config.hold_minutes),
+            reservation_gateway=SimulatedReservationGateway(
+                default_price=360.0,
+                data_store=store,
+                hold_minutes=self._config.hold_minutes,
+            ),
             email_gateway=SimulatedEmailGateway(),
             identity_gateway=SimulatedIdentityGateway(),
         )
@@ -94,16 +104,25 @@ class SystemBootstrapper:
         from app.services.review_manager import ReviewManager
 
         ctx.listing_manager = ListingManager(
-            ctx.data_store, ctx.audit_log, ctx.email_gateway, ctx.extras["listing_store"]
+            ctx.data_store,
+            ctx.audit_log,
+            ctx.email_gateway,
+            ctx.extras["listing_store"],
         )
 
         ctx.review_manager = ReviewManager(
-            ctx.data_store, ctx.audit_log, ctx.email_gateway, ctx.extras["listing_store"]
+            ctx.data_store,
+            ctx.audit_log,
+            ctx.email_gateway,
+            ctx.extras["listing_store"],
         )
 
         ctx.booking_manager = BookingManager(
-            ctx.reservation_gateway, ctx.catalogue, ctx.data_store,
-            ctx.config.hold_minutes, ctx.email_gateway
+            ctx.reservation_gateway,
+            ctx.catalogue,
+            ctx.data_store,
+            ctx.config.hold_minutes,
+            ctx.email_gateway,
         )
         ctx.payment_manager = PaymentManager(
             ctx.payment_gateway, ctx.booking_manager, ctx.data_store, ctx.email_gateway
@@ -127,7 +146,8 @@ class SystemBootstrapper:
         from app.infrastructure.hold_expiry_worker import HoldExpiryWorker
 
         ctx.extras["hold_expiry_worker"] = HoldExpiryWorker(
-            ctx.booking_manager, ctx.config.hold_check_seconds)
+            ctx.booking_manager, ctx.config.hold_check_seconds
+        )
         # Monthly reporting remains outside Scenario 2.
 
     def seed_demo_data(self, ctx: AppContext) -> None:
@@ -140,10 +160,22 @@ class SystemBootstrapper:
     def _seed_staff(ctx: AppContext) -> None:
         """Demo staff accounts (Chang Yee). Created once; passwords are stored hashed."""
         demo = [
-            ("S1", "Aisyah Rahman", "aisyah@stb.my", StaffRole.MANAGEMENT_TEAM,
-             "Kuching2026", "123456"),
-            ("S2", "Daniel Tan", "daniel@stb.my", StaffRole.SYSTEM_ADMINISTRATOR,
-             "Admin2026!", "654321"),
+            (
+                "S1",
+                "Aisyah Rahman",
+                "aisyah@stb.my",
+                StaffRole.MANAGEMENT_TEAM,
+                "Kuching2026",
+                "123456",
+            ),
+            (
+                "S2",
+                "Daniel Tan",
+                "daniel@stb.my",
+                StaffRole.SYSTEM_ADMINISTRATOR,
+                "Admin2026!",
+                "654321",
+            ),
         ]
         for user_id, name, email, role, password, code in demo:
             if ctx.data_store.load(StaffMember, user_id) is None:

@@ -50,9 +50,7 @@ def test_check_out_must_be_after_check_in(check_out):
 @pytest.mark.parametrize("price", ["-2", "nope"])
 def test_invalid_price_is_rejected(price):
     """Negative and non-numeric price input produces inline validation errors."""
-    _, errors = _parse(
-        MultiDict([("max_price", price)])
-    )
+    _, errors = _parse(MultiDict([("max_price", price)]))
     assert any("Max price" in error for error in errors)
 
 

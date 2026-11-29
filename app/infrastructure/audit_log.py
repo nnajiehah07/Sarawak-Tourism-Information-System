@@ -16,10 +16,16 @@ from app.domain.entity import Entity
 class AuditEntry(Entity):
     """One line of the audit log: who did what, when, and the values."""
 
-    def __init__(self, staff_id: str, action: str, target: str,
-                 before: Optional[dict] = None, after: Optional[dict] = None,
-                 recorded_at: Optional[datetime] = None,
-                 entry_id: Optional[str] = None):
+    def __init__(
+        self,
+        staff_id: str,
+        action: str,
+        target: str,
+        before: Optional[dict] = None,
+        after: Optional[dict] = None,
+        recorded_at: Optional[datetime] = None,
+        entry_id: Optional[str] = None,
+    ):
         self._entry_id = entry_id or "A-" + uuid.uuid4().hex[:10]
         self._staff_id = staff_id
         self._action = action
@@ -86,9 +92,14 @@ class AuditLog:
     def __init__(self, data_store):
         self._store = data_store
 
-    def record(self, staff_id: str, action: str, target: str,
-               before: Optional[dict] = None,
-               after: Optional[dict] = None) -> AuditEntry:
+    def record(
+        self,
+        staff_id: str,
+        action: str,
+        target: str,
+        before: Optional[dict] = None,
+        after: Optional[dict] = None,
+    ) -> AuditEntry:
         """Record one change or decision with the staff member responsible."""
         if not staff_id:
             raise ValueError("Every audit entry needs a staff member (S5).")
@@ -96,10 +107,12 @@ class AuditLog:
         self._store.save(entry)
         return entry
 
-    def entries(self, target: Optional[str] = None,
-                limit: Optional[int] = None) -> List[AuditEntry]:
+    def entries(
+        self, target: Optional[str] = None, limit: Optional[int] = None
+    ) -> List[AuditEntry]:
         """Return entries, newest first, optionally only for one target."""
         found = self._store.find(
-            AuditEntry, lambda e: target is None or e.target == target)
+            AuditEntry, lambda e: target is None or e.target == target
+        )
         found.sort(key=lambda e: e.recorded_at, reverse=True)
         return found[:limit] if limit else found
